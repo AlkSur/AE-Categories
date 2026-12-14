@@ -1,0 +1,28 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="GPL-3.0-only AND CC-BY-NC-SA-4.0"
+[[mods]]
+modId="mecategories"
+version="0.4.0-beta"
+displayName="ME Categories"
+authors="AlkSur"
+description="Network-wide collapsible categories for AE2 terminals."
+[[dependencies.mecategories]]
+modId="ae2"
+type="required"
+versionRange="[19.2.17,19.3)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.mecategories]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+side="BOTH"
+[[dependencies.mecategories]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.234,21.2)"
+side="BOTH"
+
+[[mixins]]
+config="mecategories.mixins.json"

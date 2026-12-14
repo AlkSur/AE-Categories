@@ -1,0 +1,68 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.78' apply false
+}
+version = '0.4.0-beta'
+group = 'alksur.mecategories'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs += '-proc:none'
+}
+
+if (project.hasProperty('localLibs')) {
+    // Optional offline compilation against an existing NeoForge development classpath.
+    def lib = file(localLibs)
+    dependencies { compileOnly files('../Bullet-Pepper-Fix/libs/create-1.21.1-6.0.10.jar', '.deps/emi.jar') }
+    dependencies {
+        implementation files(['neoforge-21.1.234-merged', 'appliedenergistics2-19.2.17',
+            'authlib-6.0.54', 'guava-32.1.2-jre', 'fastutil-8.5.12', 'slf4j-api-2.0.9',
+            'datafixerupper-8.0.16', 'brigadier-1.3.10'].collect { new File(lib, it + '.jar') })
+        implementation fileTree(dir: lib, include: '*.jar', exclude: ['*-sources.jar','*-userdev.jar'])
+    }
+} else {
+    apply plugin: 'net.neoforged.moddev'
+    neoForge {
+        version = '21.1.234'
+        runs {
+            client { client() }
+            server { server() }
+        }
+        mods { mecategories { sourceSet sourceSets.main } }
+    }
+    repositories {
+        maven { url = 'https://modmaven.dev/'; content { includeGroup 'org.appliedenergistics' } }
+        maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+    }
+    dependencies {
+        compileOnly 'maven.modrinth:create:UjX6dr61'
+        compileOnly 'maven.modrinth:emi:5sIPA1To'
+        compileOnly 'maven.modrinth:jei:bEGnP8IF'
+        implementation 'maven.modrinth:ae2:kfyIqgJ6'
+        runtimeOnly 'maven.modrinth:guideme:QeYKsstN'
+    }
+}
+
+tasks.register('ruleTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'alksur.mecategories.RuleTest'
+}
+check.dependsOn ruleTest
+
+tasks.named("jar") {
+    from("LICENSE")
+    from("LICENSES") { into "LICENSES" }
+    manifest { attributes("Implementation-Vendor": "AlkSur") }
+}
+
+tasks.register("sourceRelease", Zip) {
+    archiveClassifier = "src"
+    destinationDirectory = layout.buildDirectory.dir("libs")
+    from(rootDir) {
+        include "src/**", "gradle/wrapper/**", "gradlew", "gradlew.bat",
+            "settings.gradle", "build.gradle", "gradle.properties", "README.md", "LICENSE", "LICENSES/**"
+    }
+}
+tasks.named("assemble") { dependsOn "sourceRelease" }
+

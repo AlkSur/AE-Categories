@@ -1,0 +1,14 @@
+.gradle/
+.idea/
+.deps/
+.smoke/
+build/
+out/
+logs/
+run/
+runs/
+*.log
+*.iml
+.vscode/
+.env
+local.properties

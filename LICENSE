@@ -1,0 +1,34 @@
+ME Categories
+Copyright (c) 2026 AlkSur
+
+This distribution contains separately licensed components. The two
+licenses below apply to different files. They are not alternatives.
+
+Code and functional resources - GPL-3.0-only
+The original Java code, build logic, language files, recipes, loot tables,
+block state definitions and other original non-art resources are licensed
+under version 3 only of the GNU General Public License.
+See LICENSES/GPL-3.0-only.txt and https://www.gnu.org/licenses/gpl-3.0.html
+
+Original artwork - CC BY-NC-SA 4.0
+The original textures and models in the following directories (or their
+corresponding paths inside the JAR) are licensed under Creative Commons
+Attribution-NonCommercial-ShareAlike 4.0 International:
+  src/main/resources/assets/mecategories/textures/
+  src/main/resources/assets/mecategories/models/
+
+Credit "ME Categories artwork by AlkSur (c) 2026", retain the license
+notice, include a link to the license and identify any changes. Use is
+limited to noncommercial purposes. Share adaptations under CC BY-NC-SA
+4.0 or a license permitted by its ShareAlike provision. Contact AlkSur for
+separate commercial permissions. This restriction applies to the artwork
+and does not restrict rights in the GPL-covered code.
+See LICENSES/CC-BY-NC-SA-4.0.txt and
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+These terms do not relicense third-party works. The Gradle wrapper
+(gradle/wrapper, gradlew and gradlew.bat) retains its upstream Apache
+License 2.0 terms. See LICENSES/Apache-2.0.txt in the source distribution.
+Minecraft, NeoForge, Applied Energistics 2, GuideME, Create, JEI and EMI
+are separate dependencies. Their assets and code remain subject to their
+respective licenses.
