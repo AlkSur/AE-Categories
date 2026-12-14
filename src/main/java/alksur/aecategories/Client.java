@@ -41,6 +41,8 @@ public class Client {
             if (Minecraft.getInstance().screen instanceof ManagementScreen screen) screen.refresh();
         } else if (player.containerMenu instanceof MEStorageMenu m
                 && m.getClientRepo() instanceof Repo repo) {
+            // Terminals without the AE2 terminal screen keep the original item list.
+            if (!Grouping.supported(repo)) return;
             Grouping.of(repo).configure(entries, data.multiple());
             repo.updateView();
         }

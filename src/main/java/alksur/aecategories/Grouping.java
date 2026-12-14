@@ -16,10 +16,21 @@ import java.util.function.Predicate;
 public final class Grouping {
     public interface Access {
         Grouping aecategories$groups();
+
+        boolean aecategories$supported();
     }
 
     public static Grouping of(Repo r) {
         return ((Access) r).aecategories$groups();
+    }
+
+    /**
+     * Categories need AE2's own terminal screen to draw the headers, size the scrollbar and
+     * handle the header clicks. Terminals that use the storage list in another way keep the
+     * original AE2 item list.
+     */
+    public static boolean supported(Repo r) {
+        return ((Access) r).aecategories$supported();
     }
 
     private final Map<Integer, UUID> headers = new HashMap<>();

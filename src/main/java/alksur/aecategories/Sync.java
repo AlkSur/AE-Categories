@@ -4,7 +4,6 @@
 package alksur.aecategories;
 
 import appeng.menu.me.common.MEStorageMenu;
-import appeng.menu.me.items.*;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -100,10 +99,10 @@ record Sync(
     static void tick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer p)
                 || !(p.containerMenu instanceof MEStorageMenu m)) return;
-        if (m.getType() != MEStorageMenu.TYPE
-                && m.getType() != MEStorageMenu.WIRELESS_TYPE
-                && m.getType() != CraftingTermMenu.TYPE
-                && m.getType() != WirelessCraftingTermMenu.TYPE) return;
+        // Every ME storage menu shows the standard storage item list, so categories apply to
+        // ME terminals, crafting terminals, pattern encoding terminals and wireless variants.
+        // Portable fluid cells list fluids instead of items and keep the plain AE2 list.
+        if (m.getType() == MEStorageMenu.PORTABLE_FLUID_CELL_TYPE) return;
         if (p.tickCount % 10 != 0 && sent.containsKey(m)) return;
         var node = m.getGridNode();
         var machines =
