@@ -8,20 +8,27 @@ Network-wide collapsible categories for Applied Energistics 2 terminals.
 ![Version](https://img.shields.io/badge/version-0.5.0--beta-8A2BE2?style=flat)
 ![License](https://img.shields.io/badge/code-GPL--3.0--only-blue?style=flat)
 
-AE Categories adds named, collapsible groups to the ME item list. Put filter cards into a
-controller and every terminal on the same network sorts its storage into the same groups —
-no per-terminal setup and no second inventory to maintain.
+Tired of scrolling through one long list of stored items? AE Categories turns your ME item
+list into named groups. You describe the groups once with filter cards, and every terminal on
+the same network shows the same groups — fold the ones you are not working with and get to
+the item you actually want.
 
-## Features
+## Screenshots
 
-- Click a category header to collapse or expand it. The choice is remembered per player.
-- Categories follow the network: the same groups show up in every terminal of that grid.
-- List filters place up to 27 samples, match whole items or exact data components, and can use other filter cards as samples.
-- Attribute filters test properties such as mod, tag, block, food, durability, enchantment, smelting or fluid handling, and can call Create's own attribute system.
-- An item may appear in several categories at once. Every copy points at the same stack, so the amount shown is the real one.
-- Resources that match nothing stay in an "Other" group at the end.
-- AE2's pinned row, sorting, searching and shift-click behaviour keep working as usual.
-- Optional integration with JEI, EMI and Create.
+<!-- Put your terminal screenshots into docs/ and link them here. -->
+
+## What you get
+
+- **Grouped storage.** Every terminal of a network shows the same categories, so the grouping
+  you set up once applies everywhere.
+- **Collapse and expand.** Click a category header to fold it away or bring it back. Your
+  choice is remembered for you, on your own client.
+- **Items in several groups.** A filter can match more than one category. The copies all point
+  at the same stack, so the amount you see is the real amount in the network.
+- **Everything that fits nowhere.** Unmatched resources stay in an "Other" group at the end,
+  so nothing disappears.
+- **Your AE2 terminal, unchanged.** Sorting, searching, the pinned row and shift-clicking all
+  keep working exactly as before.
 
 ## Requirements
 
@@ -45,7 +52,7 @@ mods are only needed if you want their integration.
 > current id is `aecategories`. Controllers, filters and their settings are **not** migrated
 > automatically, so back up your world before switching.
 
-## Getting started
+## Setting it up
 
 1. Place the **ME Category Controller** on a powered ME network that also stores items. It uses one channel and draws 0.5 AE/t while idle.
 2. Craft filters: right-click air with an **ME List Filter** or **ME Attribute Filter**, give it a name, pick your samples, set the rules and save. Samples are not consumed.
@@ -53,23 +60,32 @@ mods are only needed if you want their integration.
 4. Inside the controller, scroll through the pages. Rename with the check mark, reorder with the arrows, remove with the cross. The name shown on the controller is independent of the card name.
 5. Open any terminal of the same network and click a category header to fold or unfold it. If the terminal feels short, switch the terminal height to "full" in the AE2 side bar — the mod never changes your AE2 settings.
 
-## How matching works
+## Writing filters
 
-- Filters are evaluated in order. The first matching filter decides the category.
-- With multi-match enabled an item can appear in several categories. All copies point at the same stack, so the amount is the real one.
-- Resources that match nothing are listed under "Other".
-- Only items are categorized. Fluids and other key types fall into "Other".
-- A list card holds up to 27 samples and may use other configured cards as samples. Nesting is limited to 8 levels.
-- An attribute card holds up to 27 conditions. Each condition can be inverted, and the card can be set to match any, all or none of them.
-- A single card is limited to 18000 characters of rule data.
-- The number of categories is not limited. The real cost depends on how many different item types the network holds and how complex the rules are.
+A **list filter** is the quick way to build a category: drop up to 27 sample items into it and
+the filter matches those items. Turn on exact matching and it compares the data components
+too, so a named or damaged item is only matched by that very item. A list filter can also use
+another configured card as a sample, which is how you build groups like "everything that is
+both redstone and a block". Nesting works up to 8 levels deep.
 
-## Terminal support
+An **attribute filter** describes items by property instead of by example: mod, item tag,
+creative tab, block, food, durability, enchantment, smeltable, fluid container and more. Each
+condition can be inverted, and the card can match any of its conditions, all of them, or none.
+If Create is installed, its attribute system is used as well.
 
-Categories appear in every terminal that uses AE2's standard storage item list, including the
-ME terminal, the crafting terminal, the pattern encoding terminal, the wireless terminal and
-the wireless crafting terminal. Add-on terminals work as well, as long as they reuse AE2's
-terminal screen; terminals with their own interface fall back to the plain AE2 item list.
+Filters are checked in the order you arranged them, and the first filter that matches decides
+the category. With multi-match enabled an item may land in several categories at once.
+
+A single card holds up to 18000 characters of rule data. The number of categories is not
+limited — how well that runs depends on how many different item types your network holds and
+how elaborate your rules are.
+
+## Which terminals work
+
+Categories appear in every terminal that shows AE2's standard storage list, including the ME
+terminal, the crafting terminal, the pattern encoding terminal, the wireless terminal and the
+wireless crafting terminal. Terminals from add-ons work as well when they reuse AE2's terminal
+screen; terminals that bring their own interface fall back to the plain AE2 item list.
 
 The portable fluid cell lists fluids instead of items and is therefore not categorized.
 
@@ -83,16 +99,6 @@ Unordered crafting:
 | ME List Filter | Paper, Logic Processor, Certus Quartz Crystal |
 | ME Attribute Filter | Paper, Processing Logic Processor, Fluix Crystal |
 
-## Performance notes
-
-The classification cache depends only on the filters, so searching a terminal does not throw
-the results away and clearing the search reuses them. The category layout is rebuilt from
-reused collections, list filters match through an index, and the server only sends data when
-the controller setup really changes. Tag and recipe reloads drop stale results automatically.
-
-These are code level improvements. The actual gain depends on the size of your network and
-on your rules, so measure it on your own pack if the numbers matter to you.
-
 ## Building from source
 
 ```bash
@@ -102,9 +108,8 @@ cd AE-Categories
 gradlew.bat build      # Windows
 ```
 
-Use JDK 21. The mod jar ends up in `build/libs`. The build resolves its dependencies from
-the NeoForge and Modrinth Maven repositories. An offline mode that compiles against a local
-dependency folder is described in [README.zh-CN.md](README.zh-CN.md).
+Use JDK 21. The finished mod lands in `build/libs`. The build downloads its dependencies from
+the NeoForge and Modrinth Maven repositories.
 
 ## License
 
