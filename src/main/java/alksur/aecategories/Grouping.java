@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.*;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 public final class Grouping {
@@ -43,14 +44,19 @@ public final class Grouping {
     /** Bumped on tag and recipe reloads so every open terminal drops stale results. */
     private static int generation;
 
-    private final Map<Integer, UUID> headers = new HashMap<>();
-    private final Map<Integer, String> titles = new HashMap<>();
-    private final List<GridInventoryEntry> slots = new ArrayList<>();
+    private final ArrayList<String> titles = new ArrayList<>();
+    private final ArrayList<UUID> headers = new ArrayList<>();
+    private final ArrayList<GridInventoryEntry> slots = new ArrayList<>();
+    private final ArrayList<ArrayList<GridInventoryEntry>> groups = new ArrayList<>();
     private final Map<AEKey, int[]> matches = new HashMap<>();
     private List<Terminal.Entry> cards = List.of();
     private List<Predicate<ItemStack>> filters = List.of();
     private boolean multiple;
     private int cached = -1;
+    private int slotPeak;
+    private int[] groupPeaks = new int[0];
+    private final Function<AEKey, int[]> classifier =
+            k -> classify(k instanceof AEItemKey item ? item.getReadOnlyStack() : null, filters, multiple);
 
     /** Drop the cached classifications of every terminal, for example after a data reload. */
     public static void invalidate() {
@@ -79,7 +85,7 @@ public final class Grouping {
     }
 
     public String title(int row) {
-        return titles.get(row);
+        return row >= 0 && row < titles.size() ? titles.get(row) : null;
     }
 
     public GridInventoryEntry get(int i) {
@@ -87,28 +93,34 @@ public final class Grouping {
     }
 
     public void toggle(int row) {
+        if (row < 0 || row >= headers.size()) return;
         var id = headers.get(row);
         if (id != null) FoldState.toggle(id);
     }
 
     static int[] classify(ItemStack stack, List<Predicate<ItemStack>> predicates, boolean multi) {
-        var result = new ArrayList<Integer>();
-        if (stack != null)
-            for (int i = 0; i < predicates.size(); i++) {
-                if (predicates.get(i).test(stack)) {
-                    if (!multi) return new int[] {i};
-                    result.add(i);
-                }
-            }
-        if (result.isEmpty()) return new int[] {predicates.size()};
-        return result.stream().mapToInt(i -> i).toArray();
+        int count = predicates.size();
+        if (stack == null) return new int[] {count};
+        if (!multi) {
+            for (int i = 0; i < count; i++) if (predicates.get(i).test(stack)) return new int[] {i};
+            return new int[] {count};
+        }
+        int[] found = new int[count];
+        int hits = 0;
+        for (int i = 0; i < count; i++)
+            if (predicates.get(i).test(stack)) found[hits++] = i;
+        if (hits == 0) return new int[] {count};
+        return hits == count ? found : Arrays.copyOf(found, hits);
     }
 
     public void rebuild(List<GridInventoryEntry> view, int width) {
-        headers.clear();
         titles.clear();
+        headers.clear();
         slots.clear();
-        if (!active()) return;
+        if (!active()) {
+            groups.clear();
+            return;
+        }
         if (cached != generation) {
             matches.clear();
             cached = generation;
@@ -116,25 +128,21 @@ public final class Grouping {
         // The cache no longer follows the size of the filtered list, so a search keeps the
         // results of the items that are still visible.
         if (matches.size() > MAX_CACHED_KEYS) matches.clear();
-        var groups = new ArrayList<List<GridInventoryEntry>>();
-        for (int i = 0; i <= cards.size(); i++) groups.add(new ArrayList<>());
+        int groupCount = cards.size() + 1;
+        while (groups.size() < groupCount) groups.add(new ArrayList<>());
+        if (groupPeaks.length < groupCount) groupPeaks = Arrays.copyOf(groupPeaks, groupCount);
+        for (var group : groups) group.clear();
         for (var e : view) {
             if (e.getWhat() == null) continue;
-            int[] indices =
-                    matches.computeIfAbsent(
-                            e.getWhat(),
-                            k ->
-                                    classify(
-                                            k instanceof AEItemKey item
-                                                    ? item.getReadOnlyStack()
-                                                    : null,
-                                            filters,
-                                            multiple));
+            int[] indices = matches.computeIfAbsent(e.getWhat(), classifier);
             for (int i : indices) groups.get(i).add(e);
         }
-        for (int i = 0; i < groups.size(); i++) {
+        for (int i = 0; i < groupCount; i++) {
             var group = groups.get(i);
-            if (group.isEmpty()) continue;
+            if (group.isEmpty()) {
+                trimGroup(i, group);
+                continue;
+            }
             boolean other = i == cards.size();
             UUID id =
                     other
@@ -144,11 +152,32 @@ public final class Grouping {
                             : cards.get(i).id();
             String label = other ? Categories.tr("other").getString() : cards.get(i).name();
             int row = slots.size() / width;
-            headers.put(row, id);
-            titles.put(row, (FoldState.contains(id) ? "▸ " : "▾ ") + label);
-            slots.addAll(Collections.nCopies(width, null));
+            while (titles.size() <= row) titles.add(null);
+            while (headers.size() <= row) headers.add(null);
+            titles.set(row, (FoldState.contains(id) ? "▸ " : "▾ ") + label);
+            headers.set(row, id);
+            // A collapsed category only keeps its header row.
+            for (int c = 0; c < width; c++) slots.add(null);
             if (!FoldState.contains(id)) slots.addAll(group);
             while (slots.size() % width != 0) slots.add(null);
+            trimGroup(i, group);
         }
+        trimSlots();
+    }
+
+    /** Give back the memory of a list that shrank a lot. */
+    private void trimSlots() {
+        if (slots.size() * 2 < slotPeak) {
+            slots.trimToSize();
+            slotPeak = slots.size();
+        } else if (slots.size() > slotPeak) slotPeak = slots.size();
+    }
+
+    private void trimGroup(int index, ArrayList<GridInventoryEntry> group) {
+        int peak = groupPeaks[index];
+        if (group.size() * 2 < peak) {
+            group.trimToSize();
+            groupPeaks[index] = group.size();
+        } else if (group.size() > peak) groupPeaks[index] = group.size();
     }
 }
