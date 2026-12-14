@@ -15,10 +15,10 @@ the item you actually want.
 
 ## Screenshots
 
-![Categories in an ME terminal](docs/terminal-categories.png)
+![Categories in an ME terminal](docs/terminal-categories-en.png)
 
-*An ME terminal sorted into categories. The client in this screenshot runs in Chinese, so the
-category names are localized.*
+*An ME terminal sorted into categories: a group of AE2 blocks, redstone blocks, wood and
+everything that matched no filter.*
 
 ## What you get
 

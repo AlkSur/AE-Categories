@@ -16,7 +16,7 @@
 
 ## 截图
 
-![ME 终端中的分类显示](docs/terminal-categories.png)
+![ME 终端中的分类显示](docs/terminal-categories-zh.png)
 
 *ME 终端按分类显示物品。截图中的客户端为中文界面，因此分类名也是中文。*
 
