@@ -11,9 +11,10 @@ under version 3 only of the GNU General Public License.
 See LICENSES/GPL-3.0-only.txt and https://www.gnu.org/licenses/gpl-3.0.html
 
 Original artwork - CC BY-NC-SA 4.0
-The original textures and models in the following directories (or their
+The original logo, textures and models at the following paths (or their
 corresponding paths inside the JAR) are licensed under Creative Commons
 Attribution-NonCommercial-ShareAlike 4.0 International:
+  src/main/resources/logo.png
   src/main/resources/assets/mecategories/textures/
   src/main/resources/assets/mecategories/models/
 
