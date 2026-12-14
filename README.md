@@ -15,7 +15,10 @@ the item you actually want.
 
 ## Screenshots
 
-<!-- Put your terminal screenshots into docs/ and link them here. -->
+![Categories in an ME terminal](docs/terminal-categories.png)
+
+*An ME terminal sorted into categories. The client in this screenshot runs in Chinese, so the
+category names are localized.*
 
 ## What you get
 
