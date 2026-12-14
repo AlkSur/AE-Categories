@@ -52,9 +52,10 @@ record Rule(String name, int mode, List<String> entries, boolean exact) {
                     "blast");
 
     /** Compiled filters are reused between terminals and dropped after a data reload. */
-    private record Compiled(String card, int data, Level world, int depth) {}
+    private record Compiled(String card, CompoundTag data, Level world, int depth) {}
 
     private static final Map<Compiled, Predicate<ItemStack>> COMPILED = new HashMap<>();
+    private static Level cachedLevel;
 
     /** Drop every compiled filter, for example after a tag or recipe reload. */
     static void invalidate() {
@@ -154,12 +155,16 @@ record Rule(String name, int mode, List<String> entries, boolean exact) {
         if (depth >= 8) return s -> false;
         if (!(filter.getItem() instanceof Card))
             return card(filter) ? CreateBridge.filter(filter, world) : s -> false;
+        if (world != cachedLevel) {
+            // Filters of another level must not be reused.
+            COMPILED.clear();
+            cachedLevel = world;
+        }
         var key =
                 new Compiled(
                         id(filter),
                         filter.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
-                                .copyTag()
-                                .hashCode(),
+                                .copyTag(),
                         world,
                         depth);
         var cached = COMPILED.get(key);
