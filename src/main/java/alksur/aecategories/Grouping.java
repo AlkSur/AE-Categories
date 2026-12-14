@@ -33,6 +33,16 @@ public final class Grouping {
         return ((Access) r).aecategories$supported();
     }
 
+    /**
+     * A classification only depends on the filters, never on the current search. The cache is
+     * therefore kept while the player searches and is only dropped when it grows past this
+     * limit or when the filters, the tags or the recipes change.
+     */
+    private static final int MAX_CACHED_KEYS = 65536;
+
+    /** Bumped on tag and recipe reloads so every open terminal drops stale results. */
+    private static int generation;
+
     private final Map<Integer, UUID> headers = new HashMap<>();
     private final Map<Integer, String> titles = new HashMap<>();
     private final List<GridInventoryEntry> slots = new ArrayList<>();
@@ -40,12 +50,20 @@ public final class Grouping {
     private List<Terminal.Entry> cards = List.of();
     private List<Predicate<ItemStack>> filters = List.of();
     private boolean multiple;
+    private int cached = -1;
+
+    /** Drop the cached classifications of every terminal, for example after a data reload. */
+    public static void invalidate() {
+        generation++;
+    }
 
     void configure(List<Terminal.Entry> cards, boolean multiple) {
         FoldState.load();
         this.cards = cards;
         this.multiple = multiple;
+        // New filters mean new classifications.
         matches.clear();
+        cached = generation;
         filters =
                 cards.stream()
                         .map(c -> Rule.compile(c.stack(), Minecraft.getInstance().level, 0))
@@ -91,7 +109,13 @@ public final class Grouping {
         titles.clear();
         slots.clear();
         if (!active()) return;
-        if (matches.size() > Math.max(4096, view.size() * 4)) matches.clear();
+        if (cached != generation) {
+            matches.clear();
+            cached = generation;
+        }
+        // The cache no longer follows the size of the filtered list, so a search keeps the
+        // results of the items that are still visible.
+        if (matches.size() > MAX_CACHED_KEYS) matches.clear();
         var groups = new ArrayList<List<GridInventoryEntry>>();
         for (int i = 0; i <= cards.size(); i++) groups.add(new ArrayList<>());
         for (var e : view) {

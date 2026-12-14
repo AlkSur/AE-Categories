@@ -10,7 +10,9 @@ import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RecipesUpdatedEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
 
 import java.util.*;
 
@@ -22,6 +24,18 @@ public class Client {
     public static void register(RegisterMenuScreensEvent event) {
         event.register(Categories.MENU.get(), ManagementScreen::new);
         event.register(Categories.EDITOR.get(), Editor::new);
+    }
+
+    /** Item tags changed, so cached classifications may be stale. */
+    @SubscribeEvent
+    public static void tagsUpdated(TagsUpdatedEvent event) {
+        Grouping.invalidate();
+    }
+
+    /** Recipes changed, so smelt, smoke and blast conditions may give a different answer. */
+    @SubscribeEvent
+    public static void recipesUpdated(RecipesUpdatedEvent event) {
+        Grouping.invalidate();
     }
 
     static void receive(Sync data) {
