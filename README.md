@@ -1,62 +1,117 @@
-# AE Categories（AE 分类）0.5.0 Beta
+# AE Categories
 
-旧版使用 `mecategories`，此版改为 `aecategories`。旧存档中的控制器、过滤器及其配置不会自动迁移，升级前请备份存档。
+Network-wide collapsible categories for Applied Energistics 2 terminals.
 
-作者 **AlkSur** · Java 包名 `alksur.aecategories` · 模组 ID `aecategories`
+![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-4C4C4C?style=flat)
+![NeoForge](https://img.shields.io/badge/NeoForge-21.1.234%2B-1F1F1F?style=flat)
+![AE2](https://img.shields.io/badge/AE2-19.2.x-orange?style=flat)
+![Version](https://img.shields.io/badge/version-0.5.0--beta-8A2BE2?style=flat)
+![License](https://img.shields.io/badge/code-GPL--3.0--only-blue?style=flat)
 
-创造模式下打开「AE 分类」标签页，图标为 ME 分类控制器。标签页依次提供控制器、列表过滤器和属性过滤器。
+AE Categories adds named, collapsible groups to the ME item list. Put filter cards into a
+controller and every terminal on the same network sorts its storage into the same groups —
+no per-terminal setup and no second inventory to maintain.
 
-## 授权
+## Features
 
-- 原创代码与功能资源采用 [GPL-3.0-only](LICENSES/GPL-3.0-only.txt)。允许商用。分发修改后的程序时需遵循 GPL 第 3 版，提供相应源码并保留许可及变更说明。
-- 原创图标、贴图与模型采用 [CC BY-NC-SA 4.0](LICENSES/CC-BY-NC-SA-4.0.txt)。使用时须署名 AlkSur、保留许可链接并说明改动，仅限非商业用途，分享改编作品时须按相同方式许可。
-- 代码开源，含原版美术资源的完整发行包受非商业条款约束。商业项目可使用自行制作或另获授权的替代资源。具体适用范围见 [LICENSE](LICENSE)。
+- Click a category header to collapse or expand it. The choice is remembered per player.
+- Categories follow the network: the same groups show up in every terminal of that grid.
+- List filters place up to 27 samples, match whole items or exact data components, and can use other filter cards as samples.
+- Attribute filters test properties such as mod, tag, block, food, durability, enchantment, smelting or fluid handling, and can call Create's own attribute system.
+- An item may appear in several categories at once. Every copy points at the same stack, so the amount shown is the real one.
+- Resources that match nothing stay in an "Other" group at the end.
+- AE2's pinned row, sorting, searching and shift-click behaviour keep working as usual.
+- Optional integration with JEI, EMI and Create.
 
-适用于 Minecraft 1.21.1、NeoForge 21.1.234 起的 21.1 系列、AE2 19.2.17 至 19.2.x，使用 Java 21。请同时安装 AE2 所需的 GuideME。客户端和服务器都要安装本模组。Create、JEI、EMI 均为可选依赖。
+## Requirements
 
-## 快速上手
-
-1. 把 ME 分类控制器连入已供电、有存储的 ME 网络。它消耗 1 个频道，待机功耗为 0.5 AE/t。
-2. 手持 ME 列表过滤器或 ME 属性过滤器右击空气，输入名称，点击背包样品，设置规则后保存。样品不消耗。
-3. 右击控制器，按住 Shift 点击背包中的过滤器安装。可以直接安装机械动力已配置的列表过滤器或属性过滤器。
-4. 控制器内可滚轮翻页。改名后点击勾号或按回车，箭头调整优先级，叉号退回过滤器。控制器上的别名独立于卡片本身的名称。
-5. 打开同网络的 ME 终端、合成终端、样板编码终端、无线终端或无线合成终端。点击分类标题折叠或展开。若觉得可见行数少，在 AE2 左侧工具栏将终端高度切换为全高。模组不会更改你的 AE2 设置。
-
-## 规则
-
-- 优先匹配按顺序归到第一个匹配项。多重匹配可在多个分类中显示同一物品，取用同一份库存。未匹配的资源列在末尾。置顶行继续由 AE2 管理。
-- 列表卡可放 27 个虚拟样品，支持匹配或忽略数据组件、白名单和黑名单，也可以放另一张已配置的过滤器作为样品。样品保存为快照。嵌套最多处理 8 层。
-- 属性卡最多 27 条。点击背包样品，在右侧属性框滚轮切换或展开点选，点击「添加」或「反向」。每条已添加条件右侧的 × 可单独删除，更多条件可滚动查看。右击样品槽清除参考物品，已有条件保留。可切换匹配任一、匹配全部、排除任一。安装 Create 时调用其属性接口。没有 Create 时提供模组、标签、方块、食物、耐久、附魔、冶炼等独立条件。依赖 Create 的属性不会自动转为独立规则。
-- 支持 JEI 和 EMI 物品拖入编辑器的样品区。单卡序列化规则上限为 18000 个字符，过大时请拆分。空过滤器不匹配。分类数量没有固定上限，实际性能受库存种类和规则复杂度影响。
-- 多台有效控制器按维度和方块坐标排序，合并规则，首台非空控制器的匹配模式生效。网络变化最迟在下一次 10 tick 检查时同步。分类配置存于控制器，个人折叠状态存于客户端 config/aecategories。断网后终端恢复 AE2 原始列表。
-- 当前只分类物品，流体等其他资源进入未分类。没有添加 AE2 特有的库存阈值或可合成属性。
-- 只要终端使用 AE2 标准的仓储物品列表就会显示分类，包括 ME 终端、合成终端、样板编码终端、无线终端和无线合成终端。附属模组的终端沿用 AE2 终端界面时同样生效，使用自己界面的终端会自动恢复 AE2 原始物品列表。便携流体单元列出的是流体，不显示分类。
-
-## 性能
-
-- 分类结果只取决于过滤器，与搜索无关。搜索时保留缓存，清空搜索后直接复用。
-- 物品标签或配方重载后自动丢弃过期结果，规则重新按新数据计算。
-- 分类布局复用已有集合，折叠的分类只占一行标题，不复制物品数据。
-- 列表过滤器用索引匹配，属性条件提前解析标签、命名空间和物品，不再每次匹配都重新解析。
-- 服务端只在控制器配置变化时同步，终端关闭后立即释放记录。
-
-以上改动减少重复计算与临时分配，具体收益需在实机中实测。
-
-## 无序合成
-
-| 物品 | 材料 |
+| | |
 | --- | --- |
-| ME 分类控制器 | ME 终端、ME 箱子、运算处理器、逻辑处理器、福鲁伊克斯水晶、4 铁锭 |
-| ME 列表过滤器 | 纸、逻辑处理器、赛特斯石英水晶 |
-| ME 属性过滤器 | 纸、运算处理器、福鲁伊克斯水晶 |
+| Minecraft | 1.21.1 |
+| Loader | NeoForge 21.1.234 or newer in the 21.1 line |
+| Applied Energistics 2 | 19.2.17 – 19.2.x (AE2 requires GuideME) |
+| Java | 21 |
+| Optional | Create, JEI, EMI |
 
-## 构建与验证
+Install the mod on the **server and on every client** that opens a terminal. The optional
+mods are only needed if you want their integration.
 
-使用 JDK 21，在项目目录执行 `.\gradlew.bat build`，成品位于 `build/libs`。全新检出默认从 NeoForge 和 Modrinth Maven 获取依赖。若全局 Gradle 初始化脚本将 NeoForge 重定向到不完整的镜像，请检查 Gradle 用户目录中的 `init.d`。
+## Installation
 
-本地编译模式使用 `.deps/libs/` 中的完整开发依赖（包括 NeoForge 21.1.234 merged、AE2 和 JEI），以及 `.deps/create.jar` 和 `.deps/emi.jar`。目录存在时自动启用，也可用 `-PlocalLibs=路径` 指定开发依赖目录。这些文件不随源码分发。该模式仅支持编译、测试与打包。需要 ModDev 运行任务时加 `-PonlineDev` 强制使用在线配置。
+1. Put `ae-categories-<version>.jar` into the `mods` folder of the server and of the clients.
+2. Start the game. The items are in the "AE Categories" creative tab.
 
-测试使用 NeoForge 21.1.248、GuideME 21.1.22、AE2 19.2.17 或 19.2.20。规则单元测试同时校验列表索引与逐条匹配的判定结果一致。可选联动测试使用 Create 6.0.10、JEI 19.39.0.368、EMI 1.1.24。独立单人测试世界验证 ME 终端、合成终端、样板编码终端、无线终端、驱动器存取、折叠、搜索、两种匹配模式、嵌套和移除控制器。未覆盖独立多人服务器及所有第三方终端扩展。此版本使用 AE2 内部客户端类，跨版本安装前建议在测试存档验证。
+> **Coming from the old mod id:** releases before 0.4.0 used the id `mecategories`. The
+> current id is `aecategories`. Controllers, filters and their settings are **not** migrated
+> automatically, so back up your world before switching.
 
-界面由玩家本地安装的 AE2 渲染。本项目没有打包 AE2、Create、JEI、EMI 或 GuideME 本体或它们的贴图。参考 [AE2](https://github.com/AppliedEnergistics/Applied-Energistics-2) 和 [Create](https://github.com/Creators-of-Create/Create)。
+## Getting started
 
+1. Place the **ME Category Controller** on a powered ME network that also stores items. It uses one channel and draws 0.5 AE/t while idle.
+2. Craft filters: right-click air with an **ME List Filter** or **ME Attribute Filter**, give it a name, pick your samples, set the rules and save. Samples are not consumed.
+3. Right-click the controller and shift-click the filters in your inventory to install them. Already configured Create filters can be installed the same way.
+4. Inside the controller, scroll through the pages. Rename with the check mark, reorder with the arrows, remove with the cross. The name shown on the controller is independent of the card name.
+5. Open any terminal of the same network and click a category header to fold or unfold it. If the terminal feels short, switch the terminal height to "full" in the AE2 side bar — the mod never changes your AE2 settings.
+
+## How matching works
+
+- Filters are evaluated in order. The first matching filter decides the category.
+- With multi-match enabled an item can appear in several categories. All copies point at the same stack, so the amount is the real one.
+- Resources that match nothing are listed under "Other".
+- Only items are categorized. Fluids and other key types fall into "Other".
+- A list card holds up to 27 samples and may use other configured cards as samples. Nesting is limited to 8 levels.
+- An attribute card holds up to 27 conditions. Each condition can be inverted, and the card can be set to match any, all or none of them.
+- A single card is limited to 18000 characters of rule data.
+- The number of categories is not limited. The real cost depends on how many different item types the network holds and how complex the rules are.
+
+## Terminal support
+
+Categories appear in every terminal that uses AE2's standard storage item list, including the
+ME terminal, the crafting terminal, the pattern encoding terminal, the wireless terminal and
+the wireless crafting terminal. Add-on terminals work as well, as long as they reuse AE2's
+terminal screen; terminals with their own interface fall back to the plain AE2 item list.
+
+The portable fluid cell lists fluids instead of items and is therefore not categorized.
+
+## Recipes
+
+Unordered crafting:
+
+| Item | Ingredients |
+| --- | --- |
+| ME Category Controller | ME Terminal, ME Chest, Processing Logic Processor, Logic Processor, Fluix Crystal, 4 Iron Ingots |
+| ME List Filter | Paper, Logic Processor, Certus Quartz Crystal |
+| ME Attribute Filter | Paper, Processing Logic Processor, Fluix Crystal |
+
+## Performance notes
+
+The classification cache depends only on the filters, so searching a terminal does not throw
+the results away and clearing the search reuses them. The category layout is rebuilt from
+reused collections, list filters match through an index, and the server only sends data when
+the controller setup really changes. Tag and recipe reloads drop stale results automatically.
+
+These are code level improvements. The actual gain depends on the size of your network and
+on your rules, so measure it on your own pack if the numbers matter to you.
+
+## Building from source
+
+```bash
+git clone https://github.com/AlkSur/AE-Categories.git
+cd AE-Categories
+./gradlew build        # Linux / macOS
+gradlew.bat build      # Windows
+```
+
+Use JDK 21. The mod jar ends up in `build/libs`. The build resolves its dependencies from
+the NeoForge and Modrinth Maven repositories. An offline mode that compiles against a local
+dependency folder is described in [README.zh-CN.md](README.zh-CN.md).
+
+## License
+
+- **Code:** [GPL-3.0-only](LICENSES/GPL-3.0-only.txt). Commercial use is allowed. If you redistribute a modified version you must follow the GPL, provide the corresponding source and keep the license and the change notes.
+- **Original icons, textures and models:** [CC BY-NC-SA 4.0](LICENSES/CC-BY-NC-SA-4.0.txt). You must credit AlkSur, keep a link to the license and describe your changes; non-commercial use only, and adaptations must be shared under the same terms.
+- The source code is open. A complete release that contains the original art is subject to the non-commercial terms. Commercial projects can use their own art or separately licensed replacements — see [LICENSE](LICENSE).
+
+This project is not affiliated with or endorsed by Applied Energistics. Thanks to
+[Applied Energistics](https://github.com/AppliedEnergistics/Applied-Energistics-2) and
+[Create](https://github.com/Creators-of-Create/Create) for their mods and their openness.
