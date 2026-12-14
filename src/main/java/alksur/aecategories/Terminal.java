@@ -42,10 +42,40 @@ public class Terminal extends AENetworkedBlockEntity implements MenuProvider {
         return new Management(id, inv, this);
     }
 
+    private boolean ready;
+
+    @Override
+    public void onReady() {
+        super.onReady();
+        ready = true;
+        refreshOnlineState();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        // AE2 destroys the node here and can notify us before isRemoved() becomes true.
+        ready = false;
+        super.onChunkUnloaded();
+    }
+
+    @Override
+    public void setRemoved() {
+        ready = false;
+        super.setRemoved();
+    }
+
     @Override
     public void onMainNodeStateChanged(appeng.api.networking.IGridNodeListener.State reason) {
-        if (level == null || level.isClientSide || isRemoved()) return;
-        var state = level.getBlockState(worldPosition);
+        refreshOnlineState();
+    }
+
+    private void refreshOnlineState() {
+        if (!ready || isRemoved() || !(level instanceof net.minecraft.server.level.ServerLevel server)
+                || !server.getServer().isRunning()) return;
+        // A neighboring node can also disappear during unload. Never request a chunk here.
+        var chunk = server.getChunkSource().getChunkNow(worldPosition.getX() >> 4, worldPosition.getZ() >> 4);
+        if (chunk == null || chunk.getBlockEntities().get(worldPosition) != this) return;
+        var state = chunk.getBlockState(worldPosition);
         boolean active = getMainNode().isActive();
         if (state.is(Categories.BLOCK.get()) && state.getValue(TerminalBlock.ONLINE) != active)
             level.setBlock(worldPosition, state.setValue(TerminalBlock.ONLINE, active), 2);

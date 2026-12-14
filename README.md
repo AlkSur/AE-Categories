@@ -1,4 +1,4 @@
-# AE Categories（AE 分类）0.4.0 Beta
+# AE Categories（AE 分类）0.4.1 Beta
 
 旧版使用 `mecategories`，此版改为 `aecategories`。旧存档中的控制器、过滤器及其配置不会自动迁移，升级前请备份存档。
 
