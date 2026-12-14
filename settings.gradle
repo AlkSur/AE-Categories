@@ -5,4 +5,4 @@ pluginManagement {
         maven { url = 'https://maven.neoforged.net/releases' }
     }
 }
-rootProject.name='me-categories'
+rootProject.name='ae-categories'

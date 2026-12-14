@@ -1,5 +1,0 @@
-{
-  "required":true, "minVersion":"0.8", "package":"alksur.mecategories.mixin",
-  "compatibilityLevel":"JAVA_21", "client":["RepoMixin","ScreenMixin"],
-  "injectors":{"defaultRequire":1}
-}

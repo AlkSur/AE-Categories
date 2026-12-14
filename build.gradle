@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.78' apply false
 }
 version = '0.4.0-beta'
-group = 'alksur.mecategories'
+group = 'alksur.aecategories'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
@@ -30,7 +30,7 @@ if (localClasspath && !providers.gradleProperty('onlineDev').isPresent()) {
             client { client() }
             server { server() }
         }
-        mods { mecategories { sourceSet sourceSets.main } }
+        mods { aecategories { sourceSet sourceSets.main } }
     }
     repositories {
         maven { url = 'https://modmaven.dev/'; content { includeGroup 'org.appliedenergistics' } }
@@ -48,7 +48,7 @@ if (localClasspath && !providers.gradleProperty('onlineDev').isPresent()) {
 tasks.register('ruleTest', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'alksur.mecategories.RuleTest'
+    mainClass = 'alksur.aecategories.RuleTest'
 }
 check.dependsOn ruleTest
 

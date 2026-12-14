@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,powered=false": {
+      "model": "aecategories:block/terminal",
+      "y": 0
+    },
+    "facing=north,powered=true": {
+      "model": "aecategories:block/terminal_on",
+      "y": 0
+    },
+    "facing=east,powered=false": {
+      "model": "aecategories:block/terminal",
+      "y": 90
+    },
+    "facing=east,powered=true": {
+      "model": "aecategories:block/terminal_on",
+      "y": 90
+    },
+    "facing=south,powered=false": {
+      "model": "aecategories:block/terminal",
+      "y": 180
+    },
+    "facing=south,powered=true": {
+      "model": "aecategories:block/terminal_on",
+      "y": 180
+    },
+    "facing=west,powered=false": {
+      "model": "aecategories:block/terminal",
+      "y": 270
+    },
+    "facing=west,powered=true": {
+      "model": "aecategories:block/terminal_on",
+      "y": 270
+    }
+  }
+}

@@ -1,4 +1,4 @@
-ME Categories
+AE Categories
 Copyright (c) 2026 AlkSur
 
 This distribution contains separately licensed components. The two
@@ -15,10 +15,10 @@ The original logo, textures and models at the following paths (or their
 corresponding paths inside the JAR) are licensed under Creative Commons
 Attribution-NonCommercial-ShareAlike 4.0 International:
   src/main/resources/logo.png
-  src/main/resources/assets/mecategories/textures/
-  src/main/resources/assets/mecategories/models/
+  src/main/resources/assets/aecategories/textures/
+  src/main/resources/assets/aecategories/models/
 
-Credit "ME Categories artwork by AlkSur (c) 2026", retain the license
+Credit "AE Categories artwork by AlkSur (c) 2026", retain the license
 notice, include a link to the license and identify any changes. Use is
 limited to noncommercial purposes. Share adaptations under CC BY-NC-SA
 4.0 or a license permitted by its ShareAlike provision. Contact AlkSur for
