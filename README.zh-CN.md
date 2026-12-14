@@ -114,6 +114,8 @@ gradlew.bat build      # Windows
 - 代码开源，含原版美术资源的完整发行包受非商业条款约束。商业项目可使用自行制作或另获授权
   的替代资源。具体适用范围见 [LICENSE](LICENSE)。
 
+美术素材在 AI 帮助与辅助创作下完成，设计取舍、逐像素绘制与最终选稿均由作者决定。
+
 本项目与 Applied Energistics 无关，也未得到其认可。感谢
 [Applied Energistics](https://github.com/AppliedEnergistics/Applied-Energistics-2) 和
 [Create](https://github.com/Creators-of-Create/Create) 开放的模组。

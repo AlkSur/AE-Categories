@@ -120,6 +120,8 @@ the NeoForge and Modrinth Maven repositories.
 - **Original icons, textures and models:** [CC BY-NC-SA 4.0](LICENSES/CC-BY-NC-SA-4.0.txt). You must credit AlkSur, keep a link to the license and describe your changes; non-commercial use only, and adaptations must be shared under the same terms.
 - The source code is open. A complete release that contains the original art is subject to the non-commercial terms. Commercial projects can use their own art or separately licensed replacements — see [LICENSE](LICENSE).
 
+The artwork was created with the help of AI tools. The design decisions, the pixel work and the choice of the final files are the author's own.
+
 This project is not affiliated with or endorsed by Applied Energistics. Thanks to
 [Applied Energistics](https://github.com/AppliedEnergistics/Applied-Energistics-2) and
 [Create](https://github.com/Creators-of-Create/Create) for their mods and their openness.
