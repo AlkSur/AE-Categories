@@ -51,6 +51,16 @@ record Rule(String name, int mode, List<String> entries, boolean exact) {
                     "smoke",
                     "blast");
 
+    /** Compiled filters are reused between terminals and dropped after a data reload. */
+    private record Compiled(String card, int data, Level world, int depth) {}
+
+    private static final Map<Compiled, Predicate<ItemStack>> COMPILED = new HashMap<>();
+
+    /** Drop every compiled filter, for example after a tag or recipe reload. */
+    static void invalidate() {
+        COMPILED.clear();
+    }
+
     static Rule read(ItemStack stack) {
         var data =
                 stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
@@ -89,7 +99,7 @@ record Rule(String name, int mode, List<String> entries, boolean exact) {
         }
         if (s.startsWith("!")) s = s.substring(1);
         if (s.startsWith("$")) return validTag(s.substring(1));
-        if (s.matches("(name|author|copy|color|enchant|liquid|group|fill):.+")) return true;
+        if (s.matches("(name|author|copy|color|enchant|liquid|fill):.+")) return true;
         if (s.startsWith("@")) return s.substring(1).matches("[a-z0-9_.-]+");
         if (s.startsWith("#"))
             return s.length() > 1 && ResourceLocation.tryParse(s.substring(1)) != null;
@@ -144,30 +154,35 @@ record Rule(String name, int mode, List<String> entries, boolean exact) {
         if (depth >= 8) return s -> false;
         if (!(filter.getItem() instanceof Card))
             return card(filter) ? CreateBridge.filter(filter, world) : s -> false;
+        var key =
+                new Compiled(
+                        id(filter),
+                        filter.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
+                                .copyTag()
+                                .hashCode(),
+                        world,
+                        depth);
+        var cached = COMPILED.get(key);
+        if (cached != null) return cached;
+        var compiled = build(filter, world, depth);
+        COMPILED.put(key, compiled);
+        return compiled;
+    }
+
+    private static Predicate<ItemStack> build(ItemStack filter, Level world, int depth) {
         Rule r = read(filter);
+        if (filter.is(Categories.LIST.get())) return buildList(r, world, depth);
         var tests = new ArrayList<Predicate<ItemStack>>();
         for (String v : r.entries) {
-            if (filter.is(Categories.LIST.get())) {
-                var item = sample(v, world);
-                if (item.isEmpty()) return s -> false;
-                if (card(item)) tests.add(compile(item, world, depth + 1));
-                else
-                    tests.add(
-                            s ->
-                                    r.exact
-                                            ? ItemStack.isSameItemSameComponents(s, item)
-                                            : ItemStack.isSameItem(s, item));
-            } else {
-                boolean inv = v.startsWith("!");
-                String key = inv ? v.substring(1) : v;
-                Predicate<ItemStack> test;
-                if (key.startsWith("$")) {
-                    if (!net.neoforged.fml.ModList.get().isLoaded("create")) return s -> false;
-                    test = CreateBridge.attribute(key, world);
-                    if (test == null) return s -> false;
-                } else test = s -> flag(key, s, world);
-                tests.add(inv ? test.negate() : test);
-            }
+            boolean inv = v.startsWith("!");
+            String key = inv ? v.substring(1) : v;
+            Predicate<ItemStack> test;
+            if (key.startsWith("$")) {
+                if (!net.neoforged.fml.ModList.get().isLoaded("create")) return s -> false;
+                test = CreateBridge.attribute(key, world);
+                if (test == null) return s -> false;
+            } else test = compileFlag(key, world);
+            tests.add(inv ? test.negate() : test);
         }
         return item -> {
             try {
@@ -176,6 +191,55 @@ record Rule(String name, int mode, List<String> entries, boolean exact) {
                 return false;
             }
         };
+    }
+
+    /**
+     * A list filter is matched through an index instead of testing every sample again. The
+     * number of matching entries is counted, so the match modes keep their meaning.
+     */
+    private static Predicate<ItemStack> buildList(Rule r, Level world, int depth) {
+        var plain = new HashMap<Item, Integer>();
+        var exact = new HashMap<Item, List<ItemStack>>();
+        var nested = new ArrayList<Predicate<ItemStack>>();
+        for (String v : r.entries) {
+            var item = sample(v, world);
+            // A broken sample makes the whole filter unusable.
+            if (item.isEmpty()) return s -> false;
+            if (card(item)) {
+                nested.add(compile(item, world, depth + 1));
+                continue;
+            }
+            if (r.exact) exact.computeIfAbsent(item.getItem(), k -> new ArrayList<>()).add(item);
+            else plain.merge(item.getItem(), 1, Integer::sum);
+        }
+        int total = r.entries.size();
+        if (total == 0) return s -> false;
+        return stack -> listMatches(stack, plain, exact, nested, r.mode, total);
+    }
+
+    /**
+     * Match a list filter through its index. The number of matching entries decides the result,
+     * so the match modes keep the meaning they have when every sample is tested on its own.
+     */
+    static boolean listMatches(
+            ItemStack stack,
+            Map<Item, Integer> plain,
+            Map<Item, List<ItemStack>> exact,
+            List<Predicate<ItemStack>> nested,
+            int mode,
+            int total) {
+        int hits = 0;
+        var count = plain.get(stack.getItem());
+        if (count != null) hits += count;
+        var stacks = exact.get(stack.getItem());
+        if (stacks != null)
+            for (var entry : stacks)
+                if (ItemStack.isSameItemSameComponents(stack, entry)) hits++;
+        for (var test : nested)
+            if (test.test(stack)) hits++;
+        if (mode == 0) return hits > 0;
+        if (mode == 1) return hits == 0;
+        return hits == total;
     }
 
     static boolean evaluate(ItemStack s, List<Predicate<ItemStack>> tests, int mode) {
@@ -200,58 +264,157 @@ record Rule(String name, int mode, List<String> entries, boolean exact) {
     }
 
     static boolean flag(String s, ItemStack stack, Level level) {
-        return switch (s) {
-            case "unstackable" -> !stack.isStackable();
-            case "damaged" -> stack.isDamaged();
-            case "worn" -> stack.isDamaged() && stack.getDamageValue() > stack.getMaxDamage() * .75;
-            case "renamed" -> stack.has(DataComponents.CUSTOM_NAME);
-            case "fuel" -> stack.getBurnTime(RecipeType.SMELTING) > 0;
-            case "equipment" -> Equipable.get(stack) != null;
-            case "compost" -> ComposterBlock.getValue(stack) > 0;
-            case "fluid" -> stack.getCapability(Capabilities.FluidHandler.ITEM) != null;
-            case "maxench" ->
-                    stack.getEnchantments().keySet().stream()
-                            .anyMatch(
-                                    h ->
-                                            stack.getEnchantments().getLevel(h)
-                                                    >= h.value().getMaxLevel());
-            case "smelt" ->
-                    level.getRecipeManager()
-                            .getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(stack), level)
-                            .isPresent();
-            case "smoke" ->
-                    level.getRecipeManager()
-                            .getRecipeFor(RecipeType.SMOKING, new SingleRecipeInput(stack), level)
-                            .isPresent();
-            case "blast" ->
-                    level.getRecipeManager()
-                            .getRecipeFor(RecipeType.BLASTING, new SingleRecipeInput(stack), level)
-                            .isPresent();
-            case "food" -> stack.has(DataComponents.FOOD);
-            case "block" -> stack.getItem() instanceof BlockItem;
-            case "durable" -> stack.isDamageableItem();
-            case "enchanted" -> stack.isEnchanted();
-            case "stackable" -> stack.isStackable();
-            default -> {
-                if (s.startsWith("@"))
-                    yield BuiltInRegistries.ITEM
-                            .getKey(stack.getItem())
-                            .getNamespace()
-                            .equals(s.substring(1));
-                if (s.startsWith("#")) {
-                    var id = ResourceLocation.tryParse(s.substring(1));
-                    yield id != null && stack.is(TagKey.create(Registries.ITEM, id));
-                }
-                if (s.startsWith("group:")) {
-                    var key = ResourceLocation.tryParse(s.substring(6));
-                    var tab = key == null ? null : BuiltInRegistries.CREATIVE_MODE_TAB.get(key);
-                    yield tab != null && tab.contains(stack);
-                }
-                if (s.matches("(name|author|copy|color|enchant|liquid|fill):.+"))
-                    yield details(stack).contains(s);
-                yield id(stack).equals(s);
+        return compileFlag(s, level).test(stack);
+    }
+
+    /** Resolve a single condition once instead of parsing it again for every item. */
+    static Predicate<ItemStack> compileFlag(String s, Level level) {
+        switch (s) {
+            case "unstackable" -> {
+                return stack -> !stack.isStackable();
             }
-        };
+            case "damaged" -> {
+                return ItemStack::isDamaged;
+            }
+            case "worn" -> {
+                return stack ->
+                        stack.isDamaged() && stack.getDamageValue() > stack.getMaxDamage() * .75;
+            }
+            case "renamed" -> {
+                return stack -> stack.has(DataComponents.CUSTOM_NAME);
+            }
+            case "fuel" -> {
+                return stack -> stack.getBurnTime(RecipeType.SMELTING) > 0;
+            }
+            case "equipment" -> {
+                return stack -> Equipable.get(stack) != null;
+            }
+            case "compost" -> {
+                return stack -> ComposterBlock.getValue(stack) > 0;
+            }
+            case "fluid" -> {
+                return stack -> stack.getCapability(Capabilities.FluidHandler.ITEM) != null;
+            }
+            case "maxench" -> {
+                return stack ->
+                        stack.getEnchantments().keySet().stream()
+                                .anyMatch(
+                                        h ->
+                                                stack.getEnchantments().getLevel(h)
+                                                        >= h.value().getMaxLevel());
+            }
+            case "smelt" -> {
+                return stack -> hasRecipe(stack, RecipeType.SMELTING, level, new SingleRecipeInput(stack));
+            }
+            case "smoke" -> {
+                return stack -> hasRecipe(stack, RecipeType.SMOKING, level, new SingleRecipeInput(stack));
+            }
+            case "blast" -> {
+                return stack -> hasRecipe(stack, RecipeType.BLASTING, level, new SingleRecipeInput(stack));
+            }
+            case "food" -> {
+                return stack -> stack.has(DataComponents.FOOD);
+            }
+            case "block" -> {
+                return stack -> stack.getItem() instanceof BlockItem;
+            }
+            case "durable" -> {
+                return ItemStack::isDamageableItem;
+            }
+            case "enchanted" -> {
+                return ItemStack::isEnchanted;
+            }
+            case "stackable" -> {
+                return ItemStack::isStackable;
+            }
+            default -> {
+            }
+        }
+        if (s.startsWith("@")) {
+            String namespace = s.substring(1);
+            return stack ->
+                    BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals(namespace);
+        }
+        if (s.startsWith("#")) {
+            var id = ResourceLocation.tryParse(s.substring(1));
+            if (id == null) return stack -> false;
+            TagKey<Item> tag = TagKey.create(Registries.ITEM, id);
+            return stack -> stack.is(tag);
+        }
+        if (s.startsWith("group:")) {
+            var id = ResourceLocation.tryParse(s.substring(6));
+            var tab = id == null ? null : BuiltInRegistries.CREATIVE_MODE_TAB.get(id);
+            if (tab == null) return stack -> false;
+            return tab::contains;
+        }
+        int colon = s.indexOf(':');
+        if (colon > 0 && colon + 1 < s.length()) {
+            String prefix = s.substring(0, colon);
+            if (List.of("name", "author", "copy", "color", "enchant", "liquid", "fill")
+                    .contains(prefix))
+                return stack -> detail(stack, prefix, s);
+        }
+        var id = ResourceLocation.tryParse(s);
+        if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) return stack -> false;
+        var item = BuiltInRegistries.ITEM.get(id);
+        return stack -> stack.getItem() == item;
+    }
+
+    /** Check a single stored detail without building the whole list of details. */
+    private static boolean detail(ItemStack stack, String prefix, String expected) {
+        switch (prefix) {
+            case "name" -> {
+                return stack.has(DataComponents.CUSTOM_NAME)
+                        && ("name:" + stack.getHoverName().getString()).equals(expected);
+            }
+            case "author" -> {
+                var book = stack.get(DataComponents.WRITTEN_BOOK_CONTENT);
+                return book != null && ("author:" + book.author()).equals(expected);
+            }
+            case "copy" -> {
+                var book = stack.get(DataComponents.WRITTEN_BOOK_CONTENT);
+                return book != null && ("copy:" + book.generation()).equals(expected);
+            }
+            case "color" -> {
+                var color = stack.get(DataComponents.DYED_COLOR);
+                return color != null && ("color:" + Integer.toHexString(color.rgb())).equals(expected);
+            }
+            case "fill" -> {
+                var container = stack.get(DataComponents.CONTAINER);
+                if (container == null) return false;
+                long filled = container.nonEmptyStream().count();
+                String value = filled == 0 ? "empty" : filled >= 27 ? "full" : "partial";
+                return ("fill:" + value).equals(expected);
+            }
+            case "enchant" -> {
+                for (var h : stack.getEnchantments().keySet())
+                    if (h.unwrapKey().isPresent()
+                            && ("enchant:" + h.unwrapKey().get().location()).equals(expected))
+                        return true;
+                return false;
+            }
+            case "liquid" -> {
+                var handler = stack.getCapability(Capabilities.FluidHandler.ITEM);
+                if (handler == null) return false;
+                for (int i = 0; i < handler.getTanks(); i++) {
+                    var fluid = handler.getFluidInTank(i);
+                    if (!fluid.isEmpty()
+                            && ("liquid:" + BuiltInRegistries.FLUID.getKey(fluid.getFluid()))
+                                    .equals(expected))
+                        return true;
+                }
+                return false;
+            }
+            default -> {
+                return false;
+            }
+        }
+    }
+
+    private static <I extends RecipeInput, T extends Recipe<I>> boolean hasRecipe(
+            ItemStack stack, RecipeType<T> type, Level level, I input) {
+        if (level == null) return false;
+        return level.getRecipeManager().getRecipeFor(type, input, level).isPresent();
     }
 
     static List<String> details(ItemStack stack) {

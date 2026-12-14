@@ -61,6 +61,7 @@ public final class Grouping {
     /** Drop the cached classifications of every terminal, for example after a data reload. */
     public static void invalidate() {
         generation++;
+        Rule.invalidate();
     }
 
     void configure(List<Terminal.Entry> cards, boolean multiple) {

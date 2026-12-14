@@ -42,6 +42,28 @@ public class RuleTest {
                         Grouping.classify(new ItemStack(Items.STICK), tests, false),
                         new int[] {3}));
         check(!new Rule("超限", 0, List.of("a".repeat(Rule.BYTES + 1))).fits());
+        // The list index must answer like a test of every sample on its own.
+        var plain = new java.util.HashMap<Item, Integer>();
+        plain.put(Items.STONE, 1);
+        plain.put(Items.DIRT, 1);
+        var exact = new java.util.HashMap<Item, List<ItemStack>>();
+        exact.put(Items.APPLE, List.of(new ItemStack(Items.APPLE)));
+        var nested =
+                List.<java.util.function.Predicate<ItemStack>>of(
+                        s -> s.getItem() == Items.IRON_PICKAXE);
+        var reference =
+                List.<java.util.function.Predicate<ItemStack>>of(
+                        s -> s.getItem() == Items.STONE,
+                        s -> s.getItem() == Items.DIRT,
+                        s -> ItemStack.isSameItemSameComponents(s, new ItemStack(Items.APPLE)),
+                        s -> s.getItem() == Items.IRON_PICKAXE);
+        for (var item : List.of(Items.STONE, Items.DIRT, Items.APPLE, Items.IRON_PICKAXE, Items.GOLDEN_APPLE)) {
+            var stack = new ItemStack(item);
+            for (int mode = 0; mode < 3; mode++)
+                check(
+                        Rule.listMatches(stack, plain, exact, nested, mode, 4)
+                                == Rule.evaluate(stack, reference, mode));
+        }
         check(Rule.valid("={id:\"minecraft:iron_ingot\",count:1}", false));
         check(!Rule.valid("={id:}", false));
         check(!Rule.valid("={" + "[".repeat(50) + "]".repeat(50) + "}", false));
