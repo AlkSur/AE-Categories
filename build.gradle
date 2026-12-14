@@ -10,10 +10,12 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += '-proc:none'
 }
 
-if (project.hasProperty('localLibs')) {
+def localClasspath = providers.gradleProperty('localLibs')
+    .orElse(providers.provider { file('.deps/libs').isDirectory() ? '.deps/libs' : '' }).get()
+if (localClasspath && !providers.gradleProperty('onlineDev').isPresent()) {
     // Optional offline compilation against an existing NeoForge development classpath.
-    def lib = file(localLibs)
-    dependencies { compileOnly files('../Bullet-Pepper-Fix/libs/create-1.21.1-6.0.10.jar', '.deps/emi.jar') }
+    def lib = file(localClasspath)
+    dependencies { compileOnly files('.deps/create.jar', '.deps/emi.jar') }
     dependencies {
         implementation files(['neoforge-21.1.234-merged', 'appliedenergistics2-19.2.17',
             'authlib-6.0.54', 'guava-32.1.2-jre', 'fastutil-8.5.12', 'slf4j-api-2.0.9',

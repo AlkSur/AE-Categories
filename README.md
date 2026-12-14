@@ -39,7 +39,9 @@
 
 ## 构建与验证
 
-使用 JDK 21，在项目目录执行 gradlew.bat build。默认构建需访问 NeoForge 和 Modrinth Maven。成品在 build/libs。本机另可使用预置开发依赖执行 gradlew.bat --offline -PlocalLibs=D:\GradleCache\qbp_lib build，此路径要求本地 Create 和 EMI 开发文件。
+使用 JDK 21，在项目目录执行 `.\gradlew.bat build`，成品位于 `build/libs`。全新检出默认从 NeoForge 和 Modrinth Maven 获取依赖。若全局 Gradle 初始化脚本将 NeoForge 重定向到不完整的镜像，请检查 Gradle 用户目录中的 `init.d`。
+
+本地编译模式使用 `.deps/libs/` 中的完整开发依赖（包括 NeoForge 21.1.234 merged、AE2 和 JEI），以及 `.deps/create.jar` 和 `.deps/emi.jar`。目录存在时自动启用，也可用 `-PlocalLibs=路径` 指定开发依赖目录。这些文件不随源码分发。该模式仅支持编译、测试与打包。需要 ModDev 运行任务时加 `-PonlineDev` 强制使用在线配置。
 
 测试使用 NeoForge 21.1.248、GuideME 21.1.22、AE2 19.2.17 或 19.2.20。可选联动测试使用 Create 6.0.10、JEI 19.39.0.368、EMI 1.1.24。独立单人测试世界验证四种终端、驱动器存取、折叠、搜索、两种匹配模式、嵌套和移除控制器。未覆盖独立多人服务器及所有第三方终端扩展。此版本使用 AE2 内部客户端类，跨版本安装前建议在测试存档验证。
 
