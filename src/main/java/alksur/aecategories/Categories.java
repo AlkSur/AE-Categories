@@ -96,6 +96,7 @@ public class Categories {
                                 .playToClient(
                                         Sync.TYPE, Sync.CODEC, (msg, ctx) -> Client.receive(msg)));
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(Sync::tick);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(Sync::close);
         TABS.register(bus);
     }
 

@@ -11,6 +11,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -40,7 +41,7 @@ record Sync(
                         b.writeBoolean(m.first);
                         b.writeBoolean(m.last);
                         b.writeVarInt(m.entries.size());
-                        for (var e : m.entries) {
+                        for (var e : m.entries()) {
                             b.writeUUID(e.id());
                             b.writeUtf(e.name(), 32);
                             ItemStack.STREAM_CODEC.encode(b, e.stack());
@@ -94,39 +95,59 @@ record Sync(
         } while (i < entries.size());
     }
 
-    private static final Map<MEStorageMenu, List<Long>> sent = new WeakHashMap<>();
+    /** Controller revisions that were sent to a terminal. */
+    private record State(long[] revisions) {}
+
+    private static final Map<MEStorageMenu, State> sent = new WeakHashMap<>();
 
     static void tick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer p)
-                || !(p.containerMenu instanceof MEStorageMenu m)) return;
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        if (!(p.containerMenu instanceof MEStorageMenu m)) return;
         // Every ME storage menu shows the standard storage item list, so categories apply to
         // ME terminals, crafting terminals, pattern encoding terminals and wireless variants.
         // Portable fluid cells list fluids instead of items and keep the plain AE2 list.
         if (m.getType() == MEStorageMenu.PORTABLE_FLUID_CELL_TYPE) return;
-        if (p.tickCount % 10 != 0 && sent.containsKey(m)) return;
+        var state = sent.get(m);
+        // The controller configuration is only read every ten ticks once it was sent.
+        if (p.tickCount % 10 != 0 && state != null) return;
         var node = m.getGridNode();
-        var machines =
-                node == null || !node.isActive()
-                        ? List.<Terminal>of()
-                        : node.getGrid().getActiveMachines(Terminal.class).stream()
-                                .filter(t -> !t.cards.isEmpty())
-                                .sorted(
-                                        Comparator.comparing(
-                                                        (Terminal t) ->
-                                                                t.getLevel().dimension().location())
-                                                .thenComparing(Terminal::getBlockPos))
-                                .toList();
-        var versions = machines.stream().map(t -> t.revision).toList();
-        var old = sent.put(m, versions);
-        if (versions.equals(old) || old == null && versions.isEmpty()) return;
-        var entries = machines.stream().flatMap(t -> t.cards.stream()).toList();
+        var machines = node == null || !node.isActive() ? List.<Terminal>of() : controllers(node);
+        var revisions = new long[machines.size()];
+        for (int i = 0; i < machines.size(); i++) revisions[i] = machines.get(i).revision;
+        if (state != null && Arrays.equals(state.revisions(), revisions)) return;
+        sent.put(m, new State(revisions));
+        if (revisions.length == 0) {
+            // The network lost its controllers, so the client drops the categories.
+            if (state == null) return;
+            send(p, m.containerId, 0, -1, 0, false, List.of());
+            return;
+        }
+        var entries = new ArrayList<Terminal.Entry>();
+        for (var t : machines) entries.addAll(t.cards);
         send(
                 p,
                 m.containerId,
-                versions.hashCode(),
+                Arrays.hashCode(revisions),
                 -1,
                 entries.size(),
-                !machines.isEmpty() && machines.getFirst().multiple,
+                machines.getFirst().multiple,
                 entries);
+    }
+
+    /** Release the state of a terminal that was closed. */
+    static void close(PlayerContainerEvent.Close event) {
+        if (event.getContainer() instanceof MEStorageMenu m) sent.remove(m);
+    }
+
+    /** All controllers of the network in a stable order. */
+    private static List<Terminal> controllers(appeng.api.networking.IGridNode node) {
+        var active = node.getGrid().getActiveMachines(Terminal.class);
+        if (active.isEmpty()) return List.of();
+        var list = new ArrayList<Terminal>(active.size());
+        for (var t : active) if (!t.cards.isEmpty()) list.add(t);
+        list.sort(
+                Comparator.comparing((Terminal t) -> t.getLevel().dimension().location())
+                        .thenComparing(Terminal::getBlockPos));
+        return list;
     }
 }
