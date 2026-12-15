@@ -5,7 +5,7 @@ Network-wide collapsible categories for Applied Energistics 2 terminals.
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-4C4C4C?style=flat)
 ![NeoForge](https://img.shields.io/badge/NeoForge-21.1.234%2B-1F1F1F?style=flat)
 ![AE2](https://img.shields.io/badge/AE2-19.2.x-orange?style=flat)
-![Version](https://img.shields.io/badge/version-0.5.1--beta-8A2BE2?style=flat)
+![Version](https://img.shields.io/badge/version-0.5.2--beta-8A2BE2?style=flat)
 ![License](https://img.shields.io/badge/code-GPL--3.0--only-blue?style=flat)
 
 Tired of scrolling through one long list of stored items? AE Categories turns your ME item

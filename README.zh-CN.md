@@ -7,7 +7,7 @@
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-4C4C4C?style=flat)
 ![NeoForge](https://img.shields.io/badge/NeoForge-21.1.234%2B-1F1F1F?style=flat)
 ![AE2](https://img.shields.io/badge/AE2-19.2.x-orange?style=flat)
-![Version](https://img.shields.io/badge/version-0.5.1--beta-8A2BE2?style=flat)
+![Version](https://img.shields.io/badge/version-0.5.2--beta-8A2BE2?style=flat)
 ![License](https://img.shields.io/badge/code-GPL--3.0--only-blue?style=flat)
 
 受够了在一长串物品里翻找？AE 分类把 ME 物品列表整理成带名字的分类。用过滤器卡片描述一次
