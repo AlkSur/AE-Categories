@@ -81,6 +81,43 @@ public class Terminal extends AENetworkedBlockEntity implements MenuProvider {
             level.setBlock(worldPosition, state.setValue(TerminalBlock.ONLINE, active), 2);
     }
 
+    private int storedBytes = -1;
+
+    private int usage() {
+        if (storedBytes >= 0) return storedBytes;
+        int used = 0;
+        for (var entry : cards) {
+            int size = FilterBudget.stored(entry.stack(), level.registryAccess());
+            if (!FilterBudget.fits(used, size)) return storedBytes = FilterBudget.CHUNK;
+            used += size + FilterBudget.ENTRY_OVERHEAD;
+        }
+        return storedBytes = used;
+    }
+
+    // Only called by an active server menu, never during serialization or chunk teardown.
+    String insert(ItemStack stack, String name) {
+        var candidate = stack.copyWithCount(1);
+        var access = level.registryAccess();
+        int bytes = FilterBudget.stored(candidate, access);
+        if (bytes < 0 || !FilterBudget.sendable(candidate, access)) return "card_limit";
+        var chunk = level.getChunkSource().getChunkNow(worldPosition.getX() >> 4, worldPosition.getZ() >> 4);
+        if (chunk == null || chunk.getBlockEntities().get(worldPosition) != this) return "chunk_limit";
+        long used = usage();
+        for (var entity : chunk.getBlockEntities().values())
+            if (entity != this && entity instanceof Terminal other) used += other.usage();
+        if (!FilterBudget.fits(used, bytes)) return "chunk_limit";
+        cards.add(new Entry(UUID.randomUUID(), name, stack.split(1)));
+        storedBytes += bytes + FilterBudget.ENTRY_OVERHEAD;
+        changed();
+        return null;
+    }
+
+    void remove(int index, Player player) {
+        var entry = cards.remove(index);
+        storedBytes = -1;
+        player.getInventory().placeItemBackInInventory(entry.stack());
+    }
+
     void changed() {
         revision++;
         setChanged();
@@ -106,6 +143,7 @@ public class Terminal extends AENetworkedBlockEntity implements MenuProvider {
         super.loadTag(tag, provider);
         multiple = tag.getBoolean("Multiple");
         cards.clear();
+        storedBytes = -1;
         for (var entry : tag.getList("Filters", Tag.TAG_COMPOUND)) {
             var n = (CompoundTag) entry;
             if (n.hasUUID("id"))

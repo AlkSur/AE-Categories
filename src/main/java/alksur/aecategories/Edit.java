@@ -35,7 +35,12 @@ record Edit(InteractionHand hand, boolean attribute, Rule rule) implements Custo
                         int count = buf.readUnsignedByte();
                         if (count > Rule.MAX) throw new IllegalArgumentException("Too many rules");
                         var entries = new ArrayList<String>();
-                        for (int i = 0; i < count; i++) entries.add(buf.readUtf(Rule.BYTES));
+                        int remaining = Rule.BYTES;
+                        for (int i = 0; i < count; i++) {
+                            String entry = buf.readUtf(remaining);
+                            remaining -= entry.length();
+                            entries.add(entry);
+                        }
                         return new Edit(hand, attribute, new Rule(name, mode, entries, exact));
                     });
 
@@ -58,6 +63,13 @@ record Edit(InteractionHand hand, boolean attribute, Rule rule) implements Custo
                 || r.name().isBlank()
                 || !StringUtil.filterText(r.name()).equals(r.name())) return;
         if (r.fits() && r.entries().stream().allMatch(s -> Rule.valid(s, msg.attribute))) {
+            var candidate = stack.copy();
+            r.write(candidate);
+            if (FilterBudget.stored(candidate, p.registryAccess()) < 0
+                    || !FilterBudget.sendable(candidate, p.registryAccess())) {
+                p.displayClientMessage(Categories.tr("card_limit"), true);
+                return;
+            }
             r.write(stack);
             p.inventoryMenu.broadcastChanges();
         }

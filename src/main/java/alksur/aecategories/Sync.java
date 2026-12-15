@@ -43,7 +43,7 @@ record Sync(
                         b.writeVarInt(m.entries.size());
                         for (var e : m.entries()) {
                             b.writeUUID(e.id());
-                            b.writeUtf(e.name(), 32);
+                            b.writeUtf(e.name().substring(0, Math.min(32, e.name().length())), 32);
                             ItemStack.STREAM_CODEC.encode(b, e.stack());
                         }
                     },
@@ -55,7 +55,10 @@ record Sync(
                                 first = b.readBoolean(),
                                 last = b.readBoolean();
                         var entries = new ArrayList<Terminal.Entry>();
-                        for (int n = b.readVarInt(); n > 0; n--)
+                        int size = b.readVarInt();
+                        if (size < 0 || size > FilterBudget.BATCH)
+                            throw new IllegalArgumentException("Invalid category batch");
+                        for (int n = size; n > 0; n--)
                             entries.add(
                                     new Terminal.Entry(
                                             b.readUUID(),
@@ -77,9 +80,23 @@ record Sync(
             int count,
             boolean multiple,
             List<Terminal.Entry> entries) {
+        // Older worlds can contain oversized cards. Keep their slots and original server data.
+        boolean warned = false;
         int i = 0;
         do {
-            int end = Math.min(entries.size(), i + 8);
+            int end = Math.min(entries.size(), i + FilterBudget.BATCH);
+            var batch = new ArrayList<Terminal.Entry>(end - i);
+            for (var entry : entries.subList(i, end)) {
+                if (FilterBudget.stored(entry.stack(), player.registryAccess()) > 0
+                        && FilterBudget.sendable(entry.stack(), player.registryAccess())) {
+                    batch.add(entry);
+                } else {
+                    if (!warned) player.displayClientMessage(Categories.tr("legacy_limit"), true);
+                    warned = true;
+                    batch.add(new Terminal.Entry(entry.id(), entry.name(),
+                            new ItemStack(net.minecraft.world.item.Items.BARRIER)));
+                }
+            }
             PacketDistributor.sendToPlayer(
                     player,
                     new Sync(
@@ -90,7 +107,7 @@ record Sync(
                             multiple,
                             i == 0,
                             end == entries.size(),
-                            List.copyOf(entries.subList(i, end))));
+                            List.copyOf(batch)));
             i = end;
         } while (i < entries.size());
     }
@@ -136,7 +153,8 @@ record Sync(
 
     /** Release the state of a terminal that was closed. */
     static void close(PlayerContainerEvent.Close event) {
-        if (event.getContainer() instanceof MEStorageMenu m) sent.remove(m);
+        if (event.getEntity() instanceof ServerPlayer && event.getContainer() instanceof MEStorageMenu m)
+            sent.remove(m);
     }
 
     /** All controllers of the network in a stable order. */

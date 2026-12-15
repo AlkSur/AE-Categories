@@ -54,14 +54,13 @@ public class Management extends AbstractContainerMenu {
                 String name = s.getHoverName().getString();
                 if (s.getItem() instanceof Card && !Rule.read(s).name().isBlank())
                     name = Rule.read(s).name();
-                host.cards.add(
-                        new Terminal.Entry(
-                                UUID.randomUUID(),
-                                name.substring(0, Math.min(32, name.length())),
-                                s.split(1)));
+                var error = host.insert(s, name.substring(0, Math.min(32, name.length())));
+                if (error != null) {
+                    p.displayClientMessage(Categories.tr(error), true);
+                    return ItemStack.EMPTY;
+                }
                 slots.get(slot).setChanged();
                 offset = Math.max(0, host.cards.size() - PAGE);
-                host.changed();
             }
         }
         return ItemStack.EMPTY;
@@ -137,7 +136,7 @@ public class Management extends AbstractContainerMenu {
                         Collections.swap(list, i, to);
                         m.offset = Math.clamp(m.offset, to - PAGE + 1, to);
                     }
-                    case 4 -> p.getInventory().placeItemBackInInventory(list.remove(i).stack());
+                    case 4 -> t.remove(i, p);
                     case 5 -> {
                         var name = StringUtil.filterText(a.name).strip();
                         if (name.isEmpty()) return;

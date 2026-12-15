@@ -105,6 +105,7 @@ public class Editor extends AbstractContainerScreen<FilterMenu> {
                         attribute ? 36 : 52,
                         tr("save"),
                         b -> {
+                            if (!new Rule(name, mode, selected).fits()) return;
                             PacketDistributor.sendToServer(
                                     new Edit(
                                             hand,
@@ -151,7 +152,12 @@ public class Editor extends AbstractContainerScreen<FilterMenu> {
         if (attribute) {
             panel.sample(stack);
         } else {
-            String id = "=" + stack.copyWithCount(1).save(minecraft.level.registryAccess());
+            var sample = stack.copyWithCount(1);
+            if (FilterBudget.stored(sample, minecraft.level.registryAccess()) < 0) {
+                minecraft.player.displayClientMessage(tr("card_limit"), true);
+                return;
+            }
+            String id = "=" + sample.save(minecraft.level.registryAccess());
             if (!selected.remove(id) && selected.size() < Rule.MAX) selected.add(id);
         }
 

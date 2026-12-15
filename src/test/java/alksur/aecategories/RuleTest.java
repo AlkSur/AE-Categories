@@ -10,7 +10,7 @@ import net.minecraft.world.item.*;
 import java.util.List;
 
 public class RuleTest {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws ReflectiveOperationException {
         SharedConstants.tryDetectVersion();
         net.neoforged.fml.loading.LoadingModList.of(
                 List.of(), List.of(), List.of(), List.of(), java.util.Map.of());
@@ -108,6 +108,69 @@ public class RuleTest {
         check(!Rule.listMatches(stone, plain, exact, List.of(never), 2, 4));
         check(Rule.listMatches(stone, java.util.Map.of(), java.util.Map.of(),
                 List.of(s -> true, never), 0, 2));
+        var access = net.minecraft.core.RegistryAccess.fromRegistryOfRegistries(
+                net.minecraft.core.registries.BuiltInRegistries.REGISTRY);
+        // Standalone Bootstrap skips NeoForge's ModifyRegistriesEvent. Enable the two
+        // vanilla registries used by the real stack codec in this isolated test JVM.
+        var sync = net.neoforged.neoforge.registries.BaseMappedRegistry.class
+                .getDeclaredMethod("setSync", boolean.class);
+        sync.setAccessible(true);
+        sync.invoke(net.minecraft.core.registries.BuiltInRegistries.ITEM, true);
+        sync.invoke(net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_TYPE, true);
+        check(FilterBudget.stored(stone, access) > 0);
+        check(FilterBudget.sendable(apple, access));
+        check(FilterBudget.sendable(stone, access));
+        var tag = new net.minecraft.nbt.CompoundTag();
+        tag.putString("sample", "铁".repeat(18000));
+        check(FilterBudget.measure(tag) > 54000);
+        tag.putString("sample", "铁".repeat(23000));
+        check(FilterBudget.measure(tag) == -1);
+        tag.remove("sample");
+        int emptySize = FilterBudget.measure(tag);
+        tag.putByteArray("data", new byte[0]);
+        int overhead = FilterBudget.measure(tag);
+        check(overhead > emptySize);
+        tag.putByteArray("data", new byte[FilterBudget.CARD - overhead]);
+        check(FilterBudget.measure(tag) == FilterBudget.CARD);
+        tag.putByteArray("data", new byte[FilterBudget.CARD - overhead + 1]);
+        check(FilterBudget.measure(tag) == -1);
+        tag.putByteArray("data", new byte[FilterBudget.CARD - 512]);
+        var large = stone.copy();
+        large.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                net.minecraft.world.item.component.CustomData.of(tag));
+        check(FilterBudget.sendable(large, access) && FilterBudget.stored(large, access) > 0);
+        var packet = new net.minecraft.network.RegistryFriendlyByteBuf(
+                io.netty.buffer.Unpooled.buffer(), access);
+        try {
+            var entries = java.util.Collections.nCopies(FilterBudget.BATCH,
+                    new Terminal.Entry(uuid, "铁".repeat(32), large));
+            Sync.CODEC.encode(packet, new Sync(1, 2, -1, entries.size(), true, true, true, entries));
+            check(packet.readableBytes() < 1024 * 1024);
+            var decoded = Sync.CODEC.decode(packet);
+            check(decoded.entries().size() == FilterBudget.BATCH && !packet.isReadable());
+            check(ItemStack.isSameItemSameComponents(decoded.entries().getLast().stack(), large));
+        } finally {
+            packet.release();
+        }
+        tag.putByteArray("data", new byte[FilterBudget.CARD + 256]);
+        var oversized = stone.copy();
+        oversized.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                net.minecraft.world.item.component.CustomData.of(tag));
+        check(FilterBudget.stored(oversized, access) < 0);
+        check(!FilterBudget.sendable(oversized, access));
+        var root = new net.minecraft.nbt.CompoundTag();
+        var node = root;
+        for (int i = 0; i < 49; i++) {
+            var child = new net.minecraft.nbt.CompoundTag();
+            node.put("nested", child);
+            node = child;
+        }
+        check(FilterBudget.measure(root) == -1);
+        long last = FilterBudget.CHUNK - FilterBudget.ENTRY_OVERHEAD - FilterBudget.CARD;
+        check(FilterBudget.fits(last, FilterBudget.CARD));
+        check(!FilterBudget.fits(last + 1, FilterBudget.CARD));
+        check(!FilterBudget.fits(0, -1));
+        check(!FilterBudget.fits(0, FilterBudget.CARD + 1));
         System.out.println("Rule checks passed");
     }
 
