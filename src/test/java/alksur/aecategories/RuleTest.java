@@ -76,6 +76,38 @@ public class RuleTest {
         Edit.CODEC.encode(data, edit);
         check(Edit.CODEC.decode(data).equals(edit));
         data.release();
+        var cache = new Grouping.MatchCache<Integer>();
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.function.Function<Integer, int[]> classify = k -> {
+            calls.incrementAndGet();
+            return new int[] {k};
+        };
+        var live = new java.util.HashSet<Integer>();
+        for (int i = 0; i < 100000; i++) {
+            live.add(i);
+            cache.lookup(i, classify);
+        }
+        cache.prune(live.size(), () -> live);
+        cache.prune(1, () -> java.util.Set.of(1));
+        for (int i = 0; i < 100000; i++) cache.lookup(i, classify);
+        check(calls.get() == 100000);
+        for (int i = 100000; i < 130000; i++) cache.lookup(i, classify);
+        cache.prune(live.size(), () -> live);
+        check(cache.size() == live.size());
+        cache.clear();
+        check(cache.size() == 0);
+        var uuid = java.util.UUID.randomUUID();
+        var old = List.of(new Terminal.Entry(uuid, "A", stone));
+        var renamed = List.of(new Terminal.Entry(uuid, "B", stone.copy()));
+        check(Grouping.sameRules(old, renamed, false, false));
+        check(!Grouping.sameRules(old, renamed, false, true));
+        check(!Grouping.sameRules(old, List.of(new Terminal.Entry(uuid, "A", apple)), false, false));
+        java.util.function.Predicate<ItemStack> never = s -> { throw new AssertionError(); };
+        check(Rule.listMatches(stone, plain, exact, List.of(never), 0, 4));
+        check(!Rule.listMatches(stone, plain, exact, List.of(never), 1, 4));
+        check(!Rule.listMatches(stone, plain, exact, List.of(never), 2, 4));
+        check(Rule.listMatches(stone, java.util.Map.of(), java.util.Map.of(),
+                List.of(s -> true, never), 0, 2));
         System.out.println("Rule checks passed");
     }
 

@@ -34,12 +34,24 @@ public final class Grouping {
         return ((Access) r).aecategories$supported();
     }
 
-    /**
-     * A classification only depends on the filters, never on the current search. The cache is
-     * therefore kept while the player searches and is only dropped when it grows past this
-     * limit or when the filters, the tags or the recipes change.
-     */
-    private static final int MAX_CACHED_KEYS = 65536;
+    // Keep the active view even when it exceeds the usual budget. Evict only stale keys.
+    static final class MatchCache<K> {
+        private final Map<K, int[]> values = new HashMap<>();
+        private int limit = 65536;
+
+        int[] lookup(K key, Function<K, int[]> classifier) {
+            return values.computeIfAbsent(key, classifier);
+        }
+
+        void prune(int visible, java.util.function.Supplier<Set<K>> current) {
+            if (values.size() <= limit) return;
+            values.keySet().retainAll(current.get());
+            limit = Math.max(65536, visible + visible / 4);
+        }
+
+        int size() { return values.size(); }
+        void clear() { values.clear(); }
+    }
 
     /** Bumped on tag and recipe reloads so every open terminal drops stale results. */
     private static int generation;
@@ -48,7 +60,8 @@ public final class Grouping {
     private final ArrayList<UUID> headers = new ArrayList<>();
     private final ArrayList<GridInventoryEntry> slots = new ArrayList<>();
     private final ArrayList<ArrayList<GridInventoryEntry>> groups = new ArrayList<>();
-    private final Map<AEKey, int[]> matches = new HashMap<>();
+    private final MatchCache<AEKey> matches = new MatchCache<>();
+    private boolean[] present = new boolean[0], collapsed = new boolean[0];
     private List<Terminal.Entry> cards = List.of();
     private List<Predicate<ItemStack>> filters = List.of();
     private boolean multiple;
@@ -61,14 +74,30 @@ public final class Grouping {
     /** Drop the cached classifications of every terminal, for example after a data reload. */
     public static void invalidate() {
         generation++;
-        Rule.invalidate();
+
     }
 
     void configure(List<Terminal.Entry> cards, boolean multiple) {
         FoldState.load();
+        boolean reuse = cached == generation && sameRules(this.cards, cards, this.multiple, multiple);
         this.cards = cards;
         this.multiple = multiple;
-        // New filters mean new classifications.
+        if (!reuse) compileRules();
+    }
+
+    static boolean sameRules(List<Terminal.Entry> old, List<Terminal.Entry> next,
+            boolean before, boolean after) {
+        if (before != after || old.size() != next.size()) return false;
+        for (int i = 0; i < old.size(); i++) {
+            var a = old.get(i);
+            var b = next.get(i);
+            if (!a.id().equals(b.id()) || !ItemStack.isSameItemSameComponents(a.stack(), b.stack()))
+                return false;
+        }
+        return true;
+    }
+
+    private void compileRules() {
         matches.clear();
         cached = generation;
         filters =
@@ -122,44 +151,51 @@ public final class Grouping {
             groups.clear();
             return;
         }
-        if (cached != generation) {
-            matches.clear();
-            cached = generation;
-        }
-        // The cache no longer follows the size of the filtered list, so a search keeps the
-        // results of the items that are still visible.
-        if (matches.size() > MAX_CACHED_KEYS) matches.clear();
+        if (cached != generation) compileRules();
         int groupCount = cards.size() + 1;
+        while (groups.size() > groupCount) groups.removeLast();
         while (groups.size() < groupCount) groups.add(new ArrayList<>());
-        if (groupPeaks.length < groupCount) groupPeaks = Arrays.copyOf(groupPeaks, groupCount);
-        for (var group : groups) group.clear();
+        if (present.length != groupCount) {
+            present = new boolean[groupCount];
+            collapsed = new boolean[groupCount];
+            groupPeaks = Arrays.copyOf(groupPeaks, groupCount);
+        }
+        var first = cards.getFirst().id();
+        var otherId = new UUID(first.getLeastSignificantBits(), first.getMostSignificantBits());
+        for (int i = 0; i < groupCount; i++) {
+            groups.get(i).clear();
+            present[i] = false;
+            collapsed[i] = FoldState.contains(i == cards.size() ? otherId : cards.get(i).id());
+        }
         for (var e : view) {
             if (e.getWhat() == null) continue;
-            int[] indices = matches.computeIfAbsent(e.getWhat(), classifier);
-            for (int i : indices) groups.get(i).add(e);
+            for (int i : matches.lookup(e.getWhat(), classifier)) {
+                present[i] = true;
+                if (!collapsed[i]) groups.get(i).add(e);
+            }
         }
+        matches.prune(view.size(), () -> {
+            Set<AEKey> current = new HashSet<>();
+            for (var entry : view) current.add(entry.getWhat());
+            return current;
+        });
         for (int i = 0; i < groupCount; i++) {
             var group = groups.get(i);
-            if (group.isEmpty()) {
+            if (!present[i]) {
                 trimGroup(i, group);
                 continue;
             }
             boolean other = i == cards.size();
-            UUID id =
-                    other
-                            ? new UUID(
-                                    cards.getFirst().id().getLeastSignificantBits(),
-                                    cards.getFirst().id().getMostSignificantBits())
-                            : cards.get(i).id();
+            UUID id = other ? otherId : cards.get(i).id();
             String label = other ? Categories.tr("other").getString() : cards.get(i).name();
             int row = slots.size() / width;
             while (titles.size() <= row) titles.add(null);
             while (headers.size() <= row) headers.add(null);
-            titles.set(row, (FoldState.contains(id) ? "▸ " : "▾ ") + label);
+            titles.set(row, (collapsed[i] ? "▸ " : "▾ ") + label);
             headers.set(row, id);
             // A collapsed category only keeps its header row.
             for (int c = 0; c < width; c++) slots.add(null);
-            if (!FoldState.contains(id)) slots.addAll(group);
+            if (!collapsed[i]) slots.addAll(group);
             while (slots.size() % width != 0) slots.add(null);
             trimGroup(i, group);
         }

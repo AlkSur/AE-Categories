@@ -29,13 +29,24 @@ public class Client {
     /** Item tags changed, so cached classifications may be stale. */
     @SubscribeEvent
     public static void tagsUpdated(TagsUpdatedEvent event) {
-        Grouping.invalidate();
+        if (event.getUpdateCause() == TagsUpdatedEvent.UpdateCause.CLIENT_PACKET_RECEIVED)
+            refreshAfterReload();
     }
 
     /** Recipes changed, so smelt, smoke and blast conditions may give a different answer. */
     @SubscribeEvent
     public static void recipesUpdated(RecipesUpdatedEvent event) {
-        Grouping.invalidate();
+        refreshAfterReload();
+    }
+
+    private static void refreshAfterReload() {
+        var mc = Minecraft.getInstance();
+        mc.execute(() -> {
+            Grouping.invalidate();
+            if (mc.player != null && mc.player.containerMenu instanceof MEStorageMenu menu
+                    && menu.getClientRepo() instanceof Repo repo && Grouping.of(repo).active())
+                repo.updateView();
+        });
     }
 
     static void receive(Sync data) {

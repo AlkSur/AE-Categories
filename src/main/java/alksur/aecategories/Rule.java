@@ -51,17 +51,6 @@ record Rule(String name, int mode, List<String> entries, boolean exact) {
                     "smoke",
                     "blast");
 
-    /** Compiled filters are reused between terminals and dropped after a data reload. */
-    private record Compiled(String card, CompoundTag data, Level world, int depth) {}
-
-    private static final Map<Compiled, Predicate<ItemStack>> COMPILED = new HashMap<>();
-    private static Level cachedLevel;
-
-    /** Drop every compiled filter, for example after a tag or recipe reload. */
-    static void invalidate() {
-        COMPILED.clear();
-    }
-
     static Rule read(ItemStack stack) {
         var data =
                 stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
@@ -155,26 +144,6 @@ record Rule(String name, int mode, List<String> entries, boolean exact) {
         if (depth >= 8) return s -> false;
         if (!(filter.getItem() instanceof Card))
             return card(filter) ? CreateBridge.filter(filter, world) : s -> false;
-        if (world != cachedLevel) {
-            // Filters of another level must not be reused.
-            COMPILED.clear();
-            cachedLevel = world;
-        }
-        var key =
-                new Compiled(
-                        id(filter),
-                        filter.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
-                                .copyTag(),
-                        world,
-                        depth);
-        var cached = COMPILED.get(key);
-        if (cached != null) return cached;
-        var compiled = build(filter, world, depth);
-        COMPILED.put(key, compiled);
-        return compiled;
-    }
-
-    private static Predicate<ItemStack> build(ItemStack filter, Level world, int depth) {
         Rule r = read(filter);
         if (filter.is(Categories.LIST.get())) return buildList(r, world, depth);
         var tests = new ArrayList<Predicate<ItemStack>>();
@@ -233,18 +202,24 @@ record Rule(String name, int mode, List<String> entries, boolean exact) {
             List<Predicate<ItemStack>> nested,
             int mode,
             int total) {
-        int hits = 0;
-        var count = plain.get(stack.getItem());
-        if (count != null) hits += count;
+        if (total == 0) return false;
+        int hits = plain.getOrDefault(stack.getItem(), 0);
+        if (mode != 2 && hits > 0) return mode == 0;
         var stacks = exact.get(stack.getItem());
         if (stacks != null)
-            for (var entry : stacks)
-                if (ItemStack.isSameItemSameComponents(stack, entry)) hits++;
-        for (var test : nested)
-            if (test.test(stack)) hits++;
-        if (mode == 0) return hits > 0;
-        if (mode == 1) return hits == 0;
-        return hits == total;
+            for (var entry : stacks) {
+                if (ItemStack.isSameItemSameComponents(stack, entry)) {
+                    if (mode != 2) return mode == 0;
+                    hits++;
+                } else if (mode == 2) return false;
+            }
+        if (mode == 2 && hits + nested.size() != total) return false;
+        for (var test : nested) {
+            boolean hit = test.test(stack);
+            if (mode == 2 && !hit) return false;
+            if (mode != 2 && hit) return mode == 0;
+        }
+        return mode != 0;
     }
 
     static boolean evaluate(ItemStack s, List<Predicate<ItemStack>> tests, int mode) {
