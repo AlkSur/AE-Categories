@@ -1,0 +1,16 @@
+cell,content,types,units_per_type,raw_bytes,zlib_bytes,extra_type_accepted
+ae2:item_storage_cell_256k,paper,1,1,186,132,1
+ae2:item_storage_cell_256k,paper,1,1000000,186,138,1
+ae2:item_storage_cell_256k,paper,63,1,6076,314,0
+ae2:item_storage_cell_256k,enchanted_pickaxe,1,1,282,183,1
+ae2:item_storage_cell_256k,enchanted_pickaxe,63,1,12177,580,0
+ae2:item_storage_cell_256k,filled_shulker_box,1,1,5153,2587,1
+ae2:item_storage_cell_256k,filled_shulker_box,63,1,318997,143888,0
+megacells:item_storage_cell_256m,paper,1,1,192,136,1
+megacells:item_storage_cell_256m,paper,1,1000000,192,143,1
+megacells:item_storage_cell_256m,paper,63,1,6082,320,0
+megacells:item_storage_cell_256m,paper,63,1000000,6082,326,0
+megacells:item_storage_cell_256m,enchanted_pickaxe,1,1,288,189,1
+megacells:item_storage_cell_256m,enchanted_pickaxe,63,1,12183,593,0
+megacells:item_storage_cell_256m,filled_shulker_box,1,1,5159,2593,1
+megacells:item_storage_cell_256m,filled_shulker_box,63,1,319003,143895,0

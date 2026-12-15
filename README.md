@@ -1,6 +1,6 @@
 # AE Categories
 
-**English** · [简体中文](README.zh-CN.md) · [Release notes](docs/changelog/0.5.2-beta.md) · [ATM10 benchmarks](docs/performance.en.md)
+**English** · [简体中文](README.zh-CN.md) · [Release notes](docs/changelog/0.5.2-beta.md) · [ATM10 benchmarks](docs/performance.en.md) · [Storage and NBT tests](docs/storage.en.md)
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-4C4C4C?style=flat)
 ![NeoForge](https://img.shields.io/badge/NeoForge-21.1.234%2B-1F1F1F?style=flat)
@@ -31,6 +31,12 @@ In 0.5.2-beta, folding a category updates only the section positions and scrollb
 We tested 100 list filters against simulated AE2 storage in a modified single-player ATM10 instance. Folding was timed once per size. Clearing search shows the median of seven runs. The largest inventory included 64,220 registered items and 35,780 component variants.
 
 **Start with first-match mode if many filters overlap.** When all 100,000 types matched all 100 categories, initial setup and refresh took about 635 ms. [See the test setup, version comparison, and limitations](docs/performance.en.md).
+
+## Does grouping make storage cells larger?
+
+In a separate test, 160 ME Drives held **1,598 storage cells with 100,630 item types**. After we connected a controller with 100 filters, opened the terminal, saved and reloaded, the combined SHA-256 of all cells still matched the baseline without the mod. The controller stores its settings in its own block entity. The chunk grew by about 451 KiB before compression in this test.
+
+[See the storage comparison, oversized chunk backup advice, and AE2 Things test](docs/storage.en.md)
 
 ## Requirements
 

@@ -64,7 +64,7 @@ tasks.register("sourceRelease", Zip) {
     from(rootDir) {
         include "src/**", "gradle/wrapper/**", "gradlew", "gradlew.bat",
             "settings.gradle", "build.gradle", "gradle.properties", "README.md", "README.zh-CN.md", "CHANGELOG.md", "docs/terminal-categories-*.png",
-            "docs/performance.*.md", "docs/changelog/*.md", "LICENSE", "LICENSES/**"
+            "docs/performance.*.md", "docs/storage.*.md", "docs/benchmarks/*.csv", "docs/changelog/*.md", "LICENSE", "LICENSES/**"
     }
 }
 tasks.named("assemble") { dependsOn "sourceRelease" }

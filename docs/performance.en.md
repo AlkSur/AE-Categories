@@ -1,5 +1,7 @@
 # AE Categories | How fast is an ME terminal with 100,000 item types?
 
+[简体中文](performance.zh-CN.md) · [Storage and NBT tests](storage.en.md) · [Measurements CSV](benchmarks/terminal.csv)
+
 **Minecraft 1.21.1 · NeoForge · AE Categories 0.5.2-beta · AlkSur**
 
 Open your ME terminal, collapse Building Materials, and expand Create to find your cogwheels and shafts together. AE Categories adds collapsible sections directly to the AE2 item list. Search, sorting, and item transfers keep their familiar controls.
@@ -25,7 +27,7 @@ The previous version was 0.5.1-beta. Each folding result covers one collapse-and
 - **1,000–5,000 types.** Clearing search took under 13 ms at both tested sizes. Folding and reopening took about 1–2 ms.
 - **20,000 types.** Clearing search took about 54.5 ms, enough for a brief hitch. Folding still took about 1 ms.
 - **64,220–100,000 types.** Clearing search took roughly a quarter of a second. At 100,000 types, rebuilding just the category layout with the order unchanged took 1.57 ms in a separate measurement. Turning off categories still leaves the cost of refreshing the full AE2 list.
-- **Above 100,000 types.** Untested. These measurements describe one machine and do not establish a hard capacity limit.
+- **Above 100,000 types.** We did not time larger inventories in this benchmark. These measurements describe one machine and do not establish a hard capacity limit.
 
 A hundred million identical iron ingots share one cache key. Differences in durability, enchantments, or other data components can give otherwise similar items separate keys.
 
@@ -45,6 +47,18 @@ We measured each operation once using temporary client-side rules. The game comp
 Each card has separate 64 KiB limits for saved data and network encoding. Loaded controllers in one chunk share a 512 KiB card budget, including reserved entry metadata. NBT nesting is limited to 48 levels and recursive filter matching to 8 levels. There is no fixed category count.
 
 The controller rejected an oversized card and left the original intact. Exiting the world took about 4.07 seconds. On reload, the controller was online with all 100 cards present.
+
+## How much time did grouping add?
+
+We alternated between disabling and enabling categories in the same terminal with the mod loaded. Each column shows the median of seven measurements. The last column times layout separately with the order unchanged. Subtracting the two search timings does not isolate that work.
+
+| Item types | Clear search, off | Clear search, on | Layout only |
+|---:|---:|---:|---:|
+| 5,000 | 12.82 ms | 12.80 ms | 0.54 ms |
+| 20,000 | 51.63 ms | 54.50 ms | 0.11 ms |
+| 100,000 | 253.55 ms | 238.12 ms | 1.57 ms |
+
+Some samples were faster with grouping enabled. Run-to-run variation prevents a claim of faster search. At each size we checked the first item after expanding and two rows of slots after scrolling three rows.
 
 ## Test setup
 

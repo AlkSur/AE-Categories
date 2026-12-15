@@ -1,6 +1,6 @@
 # AE Categories（AE 分类）
 
-[English](README.md) · **简体中文** · [更新日志](CHANGELOG.md) · [ATM10 性能测试](docs/performance.zh-CN.md)
+[English](README.md) · **简体中文** · [更新日志](CHANGELOG.md) · [ATM10 性能测试](docs/performance.zh-CN.md) · [实盘与 NBT 测试](docs/storage.zh-CN.md)
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-4C4C4C?style=flat)
 ![NeoForge](https://img.shields.io/badge/NeoForge-21.1.234%2B-1F1F1F?style=flat)
@@ -31,6 +31,12 @@
 数据来自调整过的 ATM10 单人测试副本，使用 AE2 模拟库存和 100 张列表过滤器。折叠计时每档一次，清空搜索取 7 次中位数。10 万种包含 64,220 个注册物品和 35,780 个组件变体。
 
 **大量分类重叠时，建议先用默认的优先匹配。** 极限测试中，10 万种物品同时命中 100 个分类，首次配置并刷新耗时约 635 ms。[查看完整测试条件、旧版对比和限制](docs/performance.zh-CN.md)
+
+## 分类会让存储盘变大吗？
+
+在独立的实盘测试中，160 台 ME 驱动器装入了 **1,598 张存储盘，共 100,630 种物品**。接入装有 100 张过滤器的控制器、打开终端并保存重进后，所有盘的合并 SHA-256 与未安装模组时一致。控制器将配置保存在自己的方块实体中，本次区块未压缩数据增加约 451 KiB。
+
+[查看实盘对照、超大区块备份建议和 AE2 Things 单盘测试](docs/storage.zh-CN.md)
 
 ## 运行要求
 
