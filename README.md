@@ -1,6 +1,6 @@
 # AE Categories
 
-Network-wide collapsible categories for Applied Energistics 2 terminals.
+**English** · [简体中文](README.zh-CN.md) · [Release notes](docs/changelog/0.5.2-beta.md) · [ATM10 benchmarks](docs/performance.en.md)
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-4C4C4C?style=flat)
 ![NeoForge](https://img.shields.io/badge/NeoForge-21.1.234%2B-1F1F1F?style=flat)
@@ -8,34 +8,33 @@ Network-wide collapsible categories for Applied Energistics 2 terminals.
 ![Version](https://img.shields.io/badge/version-0.5.2--beta-8A2BE2?style=flat)
 ![License](https://img.shields.io/badge/code-GPL--3.0--only-blue?style=flat)
 
-Tired of scrolling through one long list of stored items? AE Categories turns your ME item
-list into named groups. You describe the groups once with filter cards, and every terminal on
-the same network shows the same groups — fold the ones you are not working with and get to
-the item you actually want.
+**Organize your Applied Energistics 2 terminal into collapsible categories.** Keep cogwheels and shafts under *Create*, and iron and copper ingots under *Metals*. Set up the filters once on a controller and every compatible terminal on the same network shares those categories.
 
-## Screenshots
+![An ME terminal with clickable category headers above each group of items](docs/terminal-categories-en.png)
 
-![Categories in an ME terminal](docs/terminal-categories-en.png)
+## How categories work
 
-*An ME terminal sorted into categories: a group of AE2 blocks, redstone blocks, wood and
-everything that matched no filter.*
+- **Click a heading to collapse or expand a group.** Each player’s client remembers their own choices.
+- **Choose where items appear.** The first matching filter wins by default. Enable multi-match to show an item in several categories. Every appearance draws from the same stock.
+- **Keep using AE2’s controls.** Search, sort, pin items, and shift-click as usual. Items that match no filter appear under **Uncategorized** at the end.
 
-## What you get
+## Performance on large networks
 
-- **Grouped storage.** Every terminal of a network shows the same categories, so the grouping
-  you set up once applies everywhere.
-- **Collapse and expand.** Click a category header to fold it away or bring it back. Your
-  choice is remembered for you, on your own client.
-- **Items in several groups.** A filter can match more than one category. The copies all point
-  at the same stack, so the amount you see is the real amount in the network.
-- **Everything that fits nowhere.** Unmatched resources stay in an "Other" group at the end,
-  so nothing disappears.
-- **Your AE2 terminal, unchanged.** Sorting, searching, the pinned row and shift-clicking all
-  keep working exactly as before.
+In 0.5.2-beta, folding a category updates only the section positions and scrollbar. Stock changes reuse the category index when item types and their order stay the same.
+
+| Item types | Collapse and expand | Clear search and refresh the full list |
+| ---: | ---: | ---: |
+| 5,000 | 0.95 ms | 12.80 ms |
+| 20,000 | 1.02 ms | 54.50 ms |
+| 100,000 | 1.05 ms | 238.12 ms |
+
+We tested 100 list filters against simulated AE2 storage in a modified single-player ATM10 instance. Folding was timed once per size. Clearing search shows the median of seven runs. The largest inventory included 64,220 registered items and 35,780 component variants.
+
+**Start with first-match mode if many filters overlap.** When all 100,000 types matched all 100 categories, initial setup and refresh took about 635 ms. [See the test setup, version comparison, and limitations](docs/performance.en.md).
 
 ## Requirements
 
-| | |
+| Component | Version or requirement |
 | --- | --- |
 | Minecraft | 1.21.1 |
 | Loader | NeoForge 21.1.234 or newer in the 21.1 line |
@@ -51,7 +50,7 @@ mods are only needed if you want their integration.
 1. Put `ae-categories-<version>.jar` into the `mods` folder of the server and of the clients.
 2. Start the game. The items are in the "AE Categories" creative tab.
 
-> **Coming from the old mod id:** releases before 0.4.0 used the id `mecategories`. The
+> **Coming from the old mod id:** early builds used the id `mecategories`. The
 > current id is `aecategories`. Controllers, filters and their settings are **not** migrated
 > automatically, so back up your world before switching.
 
@@ -61,7 +60,7 @@ mods are only needed if you want their integration.
 2. Craft filters: right-click air with an **ME List Filter** or **ME Attribute Filter**, give it a name, pick your samples, set the rules and save. Samples are not consumed.
 3. Right-click the controller and shift-click the filters in your inventory to install them. Already configured Create filters can be installed the same way.
 4. Inside the controller, scroll through the pages. Rename with the check mark, reorder with the arrows, remove with the cross. The name shown on the controller is independent of the card name.
-5. Open any terminal of the same network and click a category header to fold or unfold it. If the terminal feels short, switch the terminal height to "full" in the AE2 side bar — the mod never changes your AE2 settings.
+5. Open a compatible terminal on the same network and click a category header to fold or unfold it. If the terminal feels short, switch the terminal height to "full" in the AE2 side bar — the mod never changes your AE2 settings.
 
 ## Writing filters
 
@@ -79,6 +78,8 @@ If Create is installed, its attribute system is used as well.
 Filters are checked in the order you arranged them, and the first filter that matches decides
 the category. With multi-match enabled an item may land in several categories at once.
 
+## Data limits
+
 Each card supports up to 18,000 rule characters. Both the saved stack and its network encoding
 must fit within 64 KiB each. Controllers loaded in the same chunk share a 512 KiB allowance
 for cards and reserved entry metadata. There is no fixed category count. If insertion fails,
@@ -87,22 +88,17 @@ Legacy cards that exceed the safety checks remain stored and show a barrier icon
 
 ## Which terminals work
 
-Categories appear in every terminal that shows AE2's standard storage list, including the ME
-terminal, the crafting terminal, the pattern encoding terminal, the wireless terminal and the
-wireless crafting terminal. Terminals from add-ons work as well when they reuse AE2's terminal
-screen; terminals that bring their own interface fall back to the plain AE2 item list.
-
-The portable fluid cell lists fluids instead of items and is therefore not categorized.
+Supported AE2 screens include the ME Terminal, Crafting Terminal, Pattern Encoding Terminal, Wireless Terminal, and Wireless Crafting Terminal. Add-on compatibility depends on reusing AE2’s storage menu and screen. Custom interfaces may omit categories. The portable fluid cell is excluded.
 
 ## Recipes
 
-Unordered crafting:
+All three recipes are shapeless.
 
 | Item | Ingredients |
 | --- | --- |
-| ME Category Controller | ME Terminal, ME Chest, Processing Logic Processor, Logic Processor, Fluix Crystal, 4 Iron Ingots |
+| ME Category Controller | ME Terminal, ME Chest, Calculation Processor, Logic Processor, Fluix Crystal, 4 Iron Ingots |
 | ME List Filter | Paper, Logic Processor, Certus Quartz Crystal |
-| ME Attribute Filter | Paper, Processing Logic Processor, Fluix Crystal |
+| ME Attribute Filter | Paper, Calculation Processor, Fluix Crystal |
 
 ## Building from source
 
