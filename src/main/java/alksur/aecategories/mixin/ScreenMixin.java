@@ -23,6 +23,11 @@ abstract class ScreenMixin {
     @Shadow @Final private Scrollbar scrollbar;
     @Shadow private int rows;
 
+    @Shadow
+    private void updateScrollbar() {
+        throw new AssertionError();
+    }
+
     @Redirect(
             method = "updateScrollbar",
             at = @At(value = "INVOKE", target = "Lappeng/client/gui/me/common/Repo;size()I"))
@@ -74,7 +79,7 @@ abstract class ScreenMixin {
         if (g.title(index) != null) {
             if (button == 0) {
                 g.toggle(index);
-                repo.updateView();
+                updateScrollbar();
             }
             ci.setReturnValue(true);
         }

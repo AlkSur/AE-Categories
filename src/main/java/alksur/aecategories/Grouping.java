@@ -56,20 +56,71 @@ public final class Grouping {
     /** Bumped on tag and recipe reloads so every open terminal drops stale results. */
     private static int generation;
 
-    private final ArrayList<String> titles = new ArrayList<>();
-    private final ArrayList<UUID> headers = new ArrayList<>();
-    private final ArrayList<GridInventoryEntry> slots = new ArrayList<>();
-    private final ArrayList<ArrayList<GridInventoryEntry>> groups = new ArrayList<>();
+    // Each non-empty 64-slot block stores a membership mask and its cumulative count.
+    // Repeated matches never copy the corresponding GridInventoryEntry or its components.
+    static final class Members {
+        private int[] blocks = new int[1], ends = new int[1];
+        private long[] masks = new long[1];
+        private int used;
+
+        void reset() {
+            if (blocks.length > 32 && used < blocks.length / 4) resize(Math.max(4, used * 2));
+            used = 0;
+        }
+
+        private void resize(int n) {
+            blocks = Arrays.copyOf(blocks, n);
+            ends = Arrays.copyOf(ends, n);
+            masks = Arrays.copyOf(masks, n);
+        }
+
+        // Called once per matching source index, in AE2 sort order.
+        void add(int source) {
+            int block = source >>> 6;
+            if (used == 0 || blocks[used - 1] != block) {
+                if (used == blocks.length) resize(used * 2);
+                blocks[used] = block;
+                masks[used] = 0;
+                ends[used] = size();
+                used++;
+            }
+            masks[used - 1] |= 1L << (source & 63);
+            ends[used - 1]++;
+        }
+
+        int size() { return used == 0 ? 0 : ends[used - 1]; }
+
+        int source(int index) {
+            if (index < 0 || index >= size()) return -1;
+            int b = Arrays.binarySearch(ends, 0, used, index + 1);
+            if (b < 0) b = ~b;
+            int bit = index - (b == 0 ? 0 : ends[b - 1]);
+            return (blocks[b] << 6) + Long.numberOfTrailingZeros(Long.expand(1L << bit, masks[b]));
+        }
+    }
+
+    private final ArrayList<Members> groups = new ArrayList<>();
     private final MatchCache<AEKey> matches = new MatchCache<>();
-    private boolean[] present = new boolean[0], collapsed = new boolean[0];
+    private List<GridInventoryEntry> view = List.of();
+    private AEKey[] order = new AEKey[0];
+    private int[] rows = new int[0], visible = new int[0];
+    private UUID[] ids = new UUID[0];
+    private String[] labels = new String[0];
+    private int count, width, size;
+    private boolean indexed;
     private List<Terminal.Entry> cards = List.of();
     private List<Predicate<ItemStack>> filters = List.of();
     private boolean multiple;
     private int cached = -1;
-    private int slotPeak;
-    private int[] groupPeaks = new int[0];
-    private final Function<AEKey, int[]> classifier =
-            k -> classify(k instanceof AEItemKey item ? item.getReadOnlyStack() : null, filters, multiple);
+    private int[] scratch = new int[0], previous = new int[0];
+    private final Function<AEKey, int[]> classifier = key -> {
+        var stack = key instanceof AEItemKey item ? item.getReadOnlyStack() : null;
+        int hits = collect(stack, filters, multiple, scratch);
+        // Consecutive items often have exactly the same set of matching filters.
+        if (previous.length != hits || !Arrays.equals(previous, 0, hits, scratch, 0, hits))
+            previous = Arrays.copyOf(scratch, hits);
+        return previous;
+    };
 
     /** Drop the cached classifications of every terminal, for example after a data reload. */
     public static void invalidate() {
@@ -97,7 +148,10 @@ public final class Grouping {
     }
 
     private void compileRules() {
+        indexed = false;
         matches.clear();
+        scratch = new int[multiple ? Math.max(1, cards.size()) : 1];
+        previous = new int[0];
         cached = generation;
         filters =
                 cards.stream()
@@ -109,111 +163,111 @@ public final class Grouping {
         return !cards.isEmpty();
     }
 
-    public int size() {
-        return slots.size();
-    }
+    public int size() { return size; }
 
     public String title(int row) {
-        return row >= 0 && row < titles.size() ? titles.get(row) : null;
+        int header = Arrays.binarySearch(rows, 0, count, row);
+        return header < 0 ? null : labels[header];
     }
 
-    public GridInventoryEntry get(int i) {
-        return i >= 0 && i < slots.size() ? slots.get(i) : null;
+    public GridInventoryEntry get(int slot) {
+        if (slot < 0 || slot >= size) return null;
+        int header = Arrays.binarySearch(rows, 0, count, slot / width);
+        if (header >= 0) return null;
+        int section = ~header - 1;
+        int offset = slot - (rows[section] + 1) * width;
+        int source = groups.get(visible[section]).source(offset);
+        return source < 0 ? null : view.get(source);
     }
 
     public void toggle(int row) {
-        if (row < 0 || row >= headers.size()) return;
-        var id = headers.get(row);
-        if (id != null) FoldState.toggle(id);
+        int header = Arrays.binarySearch(rows, 0, count, row);
+        if (header < 0) return;
+        FoldState.toggle(ids[header]);
+        layout();
     }
 
     static int[] classify(ItemStack stack, List<Predicate<ItemStack>> predicates, boolean multi) {
-        int count = predicates.size();
-        if (stack == null) return new int[] {count};
-        if (!multi) {
-            for (int i = 0; i < count; i++) if (predicates.get(i).test(stack)) return new int[] {i};
-            return new int[] {count};
-        }
-        int[] found = new int[count];
-        int hits = 0;
-        for (int i = 0; i < count; i++)
-            if (predicates.get(i).test(stack)) found[hits++] = i;
-        if (hits == 0) return new int[] {count};
-        return hits == count ? found : Arrays.copyOf(found, hits);
+        int[] output = new int[Math.max(1, predicates.size())];
+        return Arrays.copyOf(output, collect(stack, predicates, multi, output));
     }
 
-    public void rebuild(List<GridInventoryEntry> view, int width) {
-        titles.clear();
-        headers.clear();
-        slots.clear();
-        if (!active()) {
+    private static int collect(ItemStack stack, List<Predicate<ItemStack>> tests, boolean multi, int[] out) {
+        int hits = 0;
+        if (stack != null) {
+            for (int i = 0; i < tests.size(); i++) {
+                if (!tests.get(i).test(stack)) continue;
+                out[hits++] = i;
+                if (!multi) break;
+            }
+        }
+        if (hits == 0) out[hits++] = tests.size();
+        return hits;
+    }
+
+    private boolean sameOrder(List<GridInventoryEntry> entries) {
+        if (!indexed || order.length != entries.size()) return false;
+        for (int i = 0; i < order.length; i++)
+            if (!Objects.equals(order[i], entries.get(i).getWhat())) return false;
+        return true;
+    }
+
+    public void rebuild(List<GridInventoryEntry> entries, int width) {
+        if (!active() || width <= 0) {
+            view = List.of();
+            count = size = 0;
+            indexed = false;
             groups.clear();
+            order = new AEKey[0];
             return;
         }
         if (cached != generation) compileRules();
-        int groupCount = cards.size() + 1;
-        while (groups.size() > groupCount) groups.removeLast();
-        while (groups.size() < groupCount) groups.add(new ArrayList<>());
-        if (present.length != groupCount) {
-            present = new boolean[groupCount];
-            collapsed = new boolean[groupCount];
-            groupPeaks = Arrays.copyOf(groupPeaks, groupCount);
-        }
-        var first = cards.getFirst().id();
-        var otherId = new UUID(first.getLeastSignificantBits(), first.getMostSignificantBits());
-        for (int i = 0; i < groupCount; i++) {
-            groups.get(i).clear();
-            present[i] = false;
-            collapsed[i] = FoldState.contains(i == cards.size() ? otherId : cards.get(i).id());
-        }
-        for (var e : view) {
-            if (e.getWhat() == null) continue;
-            for (int i : matches.lookup(e.getWhat(), classifier)) {
-                present[i] = true;
-                if (!collapsed[i]) groups.get(i).add(e);
+        this.width = width;
+        view = entries;
+        // A quantity change can replace entries without changing their key order.
+        // Read the current entries for clicks even when reusing membership indexes.
+        if (!sameOrder(entries)) {
+            int n = cards.size() + 1;
+            while (groups.size() > n) groups.removeLast();
+            while (groups.size() < n) groups.add(new Members());
+            for (var group : groups) group.reset();
+            if (order.length != entries.size()) order = new AEKey[entries.size()];
+            for (int i = 0; i < entries.size(); i++) {
+                var key = order[i] = entries.get(i).getWhat();
+                if (key == null) continue;
+                for (int match : matches.lookup(key, classifier)) groups.get(match).add(i);
             }
+            matches.prune(order.length, () -> new HashSet<>(Arrays.asList(order)));
+            indexed = true;
         }
-        matches.prune(view.size(), () -> {
-            Set<AEKey> current = new HashSet<>();
-            for (var entry : view) current.add(entry.getWhat());
-            return current;
-        });
-        for (int i = 0; i < groupCount; i++) {
-            var group = groups.get(i);
-            if (!present[i]) {
-                trimGroup(i, group);
-                continue;
-            }
+        layout();
+    }
+
+    // Store just one starting row per non-empty category, including folded ones.
+    private void layout() {
+        int n = groups.size();
+        if (rows.length != n) {
+            rows = new int[n];
+            visible = new int[n];
+            ids = new UUID[n];
+            labels = new String[n];
+        }
+        int row = 0;
+        count = 0;
+        for (int i = 0; i < n; i++) {
+            int members = groups.get(i).size();
+            if (members == 0) continue;
             boolean other = i == cards.size();
-            UUID id = other ? otherId : cards.get(i).id();
+            UUID id = cards.get(other ? 0 : i).id();
+            if (other) id = new UUID(id.getLeastSignificantBits(), id.getMostSignificantBits());
+            boolean folded = FoldState.contains(id);
             String label = other ? Categories.tr("other").getString() : cards.get(i).name();
-            int row = slots.size() / width;
-            while (titles.size() <= row) titles.add(null);
-            while (headers.size() <= row) headers.add(null);
-            titles.set(row, (collapsed[i] ? "▸ " : "▾ ") + label);
-            headers.set(row, id);
-            // A collapsed category only keeps its header row.
-            for (int c = 0; c < width; c++) slots.add(null);
-            if (!collapsed[i]) slots.addAll(group);
-            while (slots.size() % width != 0) slots.add(null);
-            trimGroup(i, group);
+            ids[count] = id;
+            visible[count] = i;
+            labels[count] = (folded ? "▸ " : "▾ ") + label;
+            rows[count++] = row++;
+            if (!folded) row += Math.ceilDiv(members, width);
         }
-        trimSlots();
-    }
-
-    /** Give back the memory of a list that shrank a lot. */
-    private void trimSlots() {
-        if (slots.size() * 2 < slotPeak) {
-            slots.trimToSize();
-            slotPeak = slots.size();
-        } else if (slots.size() > slotPeak) slotPeak = slots.size();
-    }
-
-    private void trimGroup(int index, ArrayList<GridInventoryEntry> group) {
-        int peak = groupPeaks[index];
-        if (group.size() * 2 < peak) {
-            group.trimToSize();
-            groupPeaks[index] = group.size();
-        } else if (group.size() > peak) groupPeaks[index] = group.size();
+        size = row * width;
     }
 }

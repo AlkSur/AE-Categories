@@ -171,7 +171,31 @@ public class RuleTest {
         check(!FilterBudget.fits(last + 1, FilterBudget.CARD));
         check(!FilterBudget.fits(0, -1));
         check(!FilterBudget.fits(0, FilterBudget.CARD + 1));
+        checkMembershipIndex();
         System.out.println("Rule checks passed");
+    }
+
+    private static void checkMembershipIndex() {
+        var index = new Grouping.Members();
+        var random = new java.util.Random(20261215);
+        // Compare every lookup with an explicit list, reusing the same index as searches change.
+        for (int stride : new int[] {1, 2, 7, 64, 65, 997, 100000, 3, 1}) {
+            index.reset();
+            check(index.size() == 0 && index.source(0) == -1);
+            var expected = new java.util.ArrayList<Integer>();
+            for (int i = 0; i < 100000; i++) {
+                if (random.nextInt(stride) != 0 && i != 63 && i != 64 && i != 127) continue;
+                expected.add(i);
+                index.add(i);
+            }
+            check(index.size() == expected.size());
+            check(index.source(-1) == -1 && index.source(expected.size()) == -1);
+            for (int i = expected.size() - 1; i >= 0; i--)
+                check(index.source(i) == expected.get(i));
+        }
+        index.reset();
+        index.add(1000000);
+        check(index.size() == 1 && index.source(0) == 1000000);
     }
 
     static void check(boolean value) {
