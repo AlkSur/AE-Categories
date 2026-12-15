@@ -48,7 +48,7 @@ The controller rejected an oversized card and left the original intact. Exiting 
 
 ## Test setup
 
-We used an isolated ATM10 copy with eight Thaumcraft-related mods disabled because the original instance had registration errors. We retained 488 pack mods and added AE Categories and a test mod. The system used an i9-13900HX, 16 GB of RAM, a 9 GiB Java heap, NeoForge 21.1.249, and AE2 19.2.17.
+The isolated ATM10 test instance loaded 490 mods, including AE Categories and a test mod. The system used an i9-13900HX, 16 GB of RAM, a 9 GiB Java heap, NeoForge 21.1.249, and AE2 19.2.17.
 
 An in-game terminal accessed simulated storage through AE2, with about one million units per type. Stock changed for 500 types every 10 server ticks. The largest inventory contained 64,220 registered items and 35,780 additional component variants. The test did not cover long-running factories, physical storage cell writes, or multiplayer servers.
 
