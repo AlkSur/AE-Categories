@@ -2,7 +2,7 @@ plugins {
     id 'java-library'
     id 'net.neoforged.moddev' version '2.0.78' apply false
 }
-version = '0.5.0-beta'
+version = '0.5.1-beta'
 group = 'alksur.aecategories'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 tasks.withType(JavaCompile).configureEach {
@@ -63,7 +63,7 @@ tasks.register("sourceRelease", Zip) {
     destinationDirectory = layout.buildDirectory.dir("libs")
     from(rootDir) {
         include "src/**", "gradle/wrapper/**", "gradlew", "gradlew.bat",
-            "settings.gradle", "build.gradle", "gradle.properties", "README.md", "LICENSE", "LICENSES/**"
+            "settings.gradle", "build.gradle", "gradle.properties", "README.md", "README.zh-CN.md", "CHANGELOG.md", "docs/terminal-categories-*.png", "LICENSE", "LICENSES/**"
     }
 }
 tasks.named("assemble") { dependsOn "sourceRelease" }

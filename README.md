@@ -5,7 +5,7 @@ Network-wide collapsible categories for Applied Energistics 2 terminals.
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-4C4C4C?style=flat)
 ![NeoForge](https://img.shields.io/badge/NeoForge-21.1.234%2B-1F1F1F?style=flat)
 ![AE2](https://img.shields.io/badge/AE2-19.2.x-orange?style=flat)
-![Version](https://img.shields.io/badge/version-0.5.0--beta-8A2BE2?style=flat)
+![Version](https://img.shields.io/badge/version-0.5.1--beta-8A2BE2?style=flat)
 ![License](https://img.shields.io/badge/code-GPL--3.0--only-blue?style=flat)
 
 Tired of scrolling through one long list of stored items? AE Categories turns your ME item
@@ -79,9 +79,11 @@ If Create is installed, its attribute system is used as well.
 Filters are checked in the order you arranged them, and the first filter that matches decides
 the category. With multi-match enabled an item may land in several categories at once.
 
-A single card holds up to 18000 characters of rule data. The number of categories is not
-limited — how well that runs depends on how many different item types your network holds and
-how elaborate your rules are.
+Each card supports up to 18,000 rule characters. Both the saved stack and its network encoding
+must fit within 64 KiB each. Controllers loaded in the same chunk share a 512 KiB allowance
+for cards and reserved entry metadata. There is no fixed category count. If insertion fails,
+the card stays in your inventory. Add another controller in a different chunk on the same network.
+Legacy cards that exceed the safety checks remain stored and show a barrier icon instead of matching.
 
 ## Which terminals work
 
